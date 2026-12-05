@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة تباين</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <style>
+    :root {
+      --navy: #17324d;
+      --blue: #246bce;
+      --teal: #138c84;
+      --green: #2e9c68;
+      --sky: #eaf4ff;
+      --mint: #eaf7f3;
+      --gold: #f2b84b;
+      --ink: #1d2b3a;
+      --muted: #667789;
+      --line: #dbe5ee;
+      --surface: #ffffff;
+      --danger: #bd4a4a;
+      --shadow: 0 12px 30px rgba(30, 74, 118, .10);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 85% 12%, rgba(36,107,206,.08), transparent 22rem),
+        linear-gradient(135deg, #f8fbff 0%, #f2f8f7 100%);
+    }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { min-height: 100vh; }
+    .topbar {
+      height: 82px;
+      background: rgba(255,255,255,.96);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px clamp(16px, 5vw, 72px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-name { font-size: 25px; font-weight: 800; color: var(--navy); }
+    .logo {
+      width: 58px; height: 58px; border-radius: 50%; overflow: hidden;
+      box-shadow: 0 5px 14px rgba(23,50,77,.16); flex-shrink: 0;
+      background: white;
+    }
+    .logo img { width: 100%; height: 100%; display: block; }
+    .top-actions { display: flex; gap: 10px; }
+    .nav-btn, .icon-btn {
+      border: 1px solid var(--line); background: white; color: var(--navy);
+      min-height: 42px; padding: 8px 15px; border-radius: 7px; font-weight: 700;
+    }
+    .nav-btn.primary { background: var(--navy); color: white; border-color: var(--navy); }
+    .nav-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+    .shell { max-width: 1180px; margin: 0 auto; padding: 42px 20px 70px; }
+    .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 44px; align-items: start; }
+    .intro { padding: 38px 0 20px; }
+    .intro h1 { margin: 0 0 14px; font-size: clamp(34px, 5vw, 52px); color: var(--navy); line-height: 1.25; }
+    .intro p { max-width: 620px; line-height: 1.9; color: var(--muted); font-size: 18px; }
+    .steps { display: flex; gap: 8px; margin-top: 28px; }
+    .step-dot { height: 5px; width: 42px; border-radius: 5px; background: #cbd9e5; }
+    .step-dot.active { background: var(--teal); }
+
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+    .student-card { padding: 26px; }
+    .card-title { margin: 0 0 20px; font-size: 21px; color: var(--navy); }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-weight: 750; margin-bottom: 8px; }
+    .required { color: var(--danger); }
+    .input {
+      width: 100%; min-height: 46px; border: 1px solid #cbd7e2; border-radius: 7px;
+      background: white; padding: 10px 12px; color: var(--ink); outline: none;
+    }
+    .input:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(36,107,206,.10); }
+    textarea.input { min-height: 110px; resize: vertical; }
+    .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .choice {
+      border: 1px solid var(--line); background: #fbfdff; min-height: 48px; border-radius: 7px;
+      color: var(--ink); font-weight: 750; transition: .15s ease;
+    }
+    .choice:hover { border-color: #91b6df; transform: translateY(-1px); }
+    .choice.selected { background: var(--sky); border-color: var(--blue); color: #15569f; box-shadow: inset 0 0 0 1px var(--blue); }
+    .grade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .grade-grid .choice { min-height: 44px; font-size: 14px; }
+    .primary-btn {
+      width: 100%; min-height: 48px; border: 0; border-radius: 7px; background: var(--teal);
+      color: white; font-weight: 800; margin-top: 5px;
+    }
+    .primary-btn:disabled { background: #b9c4cc; cursor: not-allowed; }
+
+    .auth-layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 82px); }
+    .sidebar { background: white; border-left: 1px solid var(--line); padding: 18px; }
+    .sidebar-link {
+      width: 100%; border: 0; background: transparent; text-align: right; min-height: 44px;
+      border-radius: 7px; padding: 9px 12px; color: var(--navy); font-weight: 700;
+    }
+    .sidebar-link:hover, .sidebar-link.active { background: var(--sky); }
+    .auth-main { display: grid; place-items: start center; padding: 58px 20px; }
+    .auth-card { width: min(470px, 100%); padding: 28px; }
+    .auth-card .forgot { border: 0; background: transparent; color: var(--blue); padding: 0; margin: 4px 0 14px; }
+
+    .dashboard { min-height: calc(100vh - 82px); display: grid; grid-template-columns: 245px 1fr; }
+    .dash-sidebar { background: #fff; border-left: 1px solid var(--line); padding: 16px 12px; }
+    .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .dash-header h2 { margin: 0; color: var(--navy); }
+    .logout { color: var(--danger); border: 0; background: transparent; font-weight: 800; }
+    .dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    .dash-grid button {
+      min-height: 58px; border: 1px solid var(--line); background: #fbfdff; border-radius: 7px;
+      color: var(--ink); text-align: right; padding: 10px; font-weight: 750;
+    }
+    .dash-grid button:hover, .dash-grid button.active { border-color: var(--teal); background: var(--mint); }
+    .dash-main { padding: 28px clamp(16px, 4vw, 44px); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+    .stat { background: white; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+    .stat strong { display: block; color: var(--navy); font-size: 24px; margin-top: 5px; }
+    .stat span { color: var(--muted); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; background: white; }
+    th, td { border-bottom: 1px solid var(--line); padding: 12px 10px; text-align: right; }
+    th { background: #f7fafc; color: var(--muted); font-size: 13px; }
+    .action { border: 1px solid var(--line); border-radius: 6px; background: white; padding: 7px 9px; }
+
+    .quiz-layout { max-width: 900px; margin: 0 auto; }
+    .quiz-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .progress-track { height: 9px; background: #dfe8ef; border-radius: 9px; overflow: hidden; margin-bottom: 18px; }
+    .progress-bar { height: 100%; background: var(--teal); width: 0; transition: width .25s; }
+    .quiz-card { padding: 28px; }
+    .quiz-meta { color: var(--muted); margin-bottom: 10px; }
+    .quiz-card h2 { line-height: 1.7; font-size: 21px; }
+    .answers { display: grid; gap: 9px; }
+    .answer { text-align: right; min-height: 54px; border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 10px 14px; }
+    .answer.correct { background: #eaf7f0; border-color: var(--green); }
+    .answer.wrong { background: #fff0ef; border-color: var(--danger); }
+    .feedback { margin-top: 14px; border-right: 4px solid var(--teal); background: #f5faf9; padding: 12px; line-height: 1.8; }
+
+    .report-head { display: flex; justify-content: space-between; gap: 15px; align-items: start; }
+    .report-actions { display: flex; gap: 8px; }
+    .chart-card { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; }
+    .chart { background: white; border: 1px solid var(--line); border-radius: 8px; padding: 16px; height: 280px; }
+    .bars { height: 210px; display: flex; align-items: end; gap: 18px; border-bottom: 1px solid #aebdca; padding: 10px 10px 0; }
+    .bar-group { flex: 1; height: 100%; display: flex; align-items: end; gap: 4px; }
+    .bar { flex: 1; min-height: 8px; border-radius: 5px 5px 0 0; }
+    .bar.before { background: #e3a84b; }
+    .bar.after { background: var(--teal); }
+
+    .support-layout { max-width: 780px; margin: 0 auto; }
+    .support-card { padding: 28px; }
+    .support-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .request-status { margin-top: 16px; padding: 14px; border-radius: 7px; background: var(--mint); display: none; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .permission-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; }
+    .check-item { border: 1px solid var(--line); padding: 10px; border-radius: 7px; }
+    .toast { position: fixed; left: 20px; bottom: 20px; background: var(--navy); color: white; padding: 12px 16px; border-radius: 7px; transform: translateY(100px); transition: .25s; z-index: 50; }
+    .toast.show { transform: translateY(0); }
+
+    @media (max-width: 800px) {
+      .topbar { height: auto; min-height: 76px; }
+      .brand-name { font-size: 20px; }
+      .top-actions .nav-btn { padding: 8px 10px; }
+      .hero, .auth-layout, .dashboard, .chart-card { grid-template-columns: 1fr; }
+      .intro { padding: 10px 0; }
+      .sidebar { display: none; }
+      .dash-sidebar { border-left: 0; border-bottom: 1px solid var(--line); }
+      .dash-grid { grid-template-columns: repeat(2,1fr); }
+      .stats { grid-template-columns: repeat(2,1fr); }
+      .support-grid, .form-grid { grid-template-columns: 1fr; }
+      .grade-grid { grid-template-columns: repeat(2,1fr); }
+    }
+    @media print {
+      .topbar, .report-actions, .sidebar, .dash-sidebar { display: none !important; }
+      .app, .dashboard, .dash-main { display: block; min-height: 0; }
+      .panel { display: none !important; }
+      #reportPanel { display: block !important; }
+      .shell { padding: 10px; }
+      body { background: white; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app"></div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const app = document.getElementById('app');
+    const toastEl = document.getElementById('toast');
+
+    const state = {
+      view: 'home', subject: '', grade: '', name: '', stage: 'تشخيص', index: 0,
+      answers: [], remediationIndex: 0, teacher: 'أ. نورة السعيد'
+    };
+
+    function logo() {
+      return '<div class="logo" aria-label="شعار منصة تباين"><img src="logo.svg" alt="شعار منصة تباين"></div>';
+    }
+
+    function header(showHome = true, showTeacher = true) {
+      return `<header class="topbar">
+        <div class="brand">${logo()}<div class="brand-name">منصة تباين</div></div>
+        <div class="top-actions">
+          ${showHome ? '<button class="nav-btn" onclick="goHome()">الصفحة الرئيسية</button>' : ''}
+          ${showTeacher ? '<button class="nav-btn primary" onclick="goTeacherLogin()">دخول المعلمات</button>' : ''}
+          ${showTeacher ? '<button class="nav-btn" onclick="goSupport()">التواصل والدعم</button>' : ''}
+        </div>
+      </header>`;
+    }
+
+    function toast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function renderHome() {
+      app.innerHTML = header(true, true) + `
+        <main class="shell"><section class="hero">
+          <div class="intro">
+            <h1>تعلم بوضوح، وتقدّم بثقة</h1>
+            <p>منصة تعليمية تشخيصية تساعد طلاب وطالبات المرحلة الابتدائية والمتوسطة في مادتي العلوم والرياضيات على اكتشاف مستوى المهارات، علاج الفجوات، وإثبات التطور بخطوات واضحة.</p>
+            <div class="steps"><span class="step-dot active"></span><span class="step-dot"></span><span class="step-dot"></span><span class="step-dot"></span></div>
+          </div>
+          <form class="card student-card" onsubmit="startQuiz(event)">
+            <h2 class="card-title">ابدأ التعلم</h2>
+            <div class="field">
+              <label>اسم الطالب/ة <span class="required">*</span></label>
+              <input class="input" id="studentName" placeholder="ادخل الاسم الثلاثي" required minlength="5" oninput="validateHome()">
+            </div>
+            <div class="field">
+              <label>اختر المادة <span class="required">*</span></label>
+              <div class="choices">
+                <button type="button" class="choice" data-subject="علوم" onclick="selectSubject(this)">علوم</button>
+                <button type="button" class="choice" data-subject="رياضيات" onclick="selectSubject(this)">رياضيات</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>اختر صفك الدراسي <span class="required">*</span></label>
+              <div class="grade-grid">
+                ${['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'].map(g => `<button type="button" class="choice" data-grade="${g}" onclick="selectGrade(this)">${g}</button>`).join('')}
+              </div>
+            </div>
+            <button id="startButton" class="primary-btn" type="submit" disabled>ابدأ الاختبار</button>
+          </form>
+        </section></main>`;
+    }
+
+    function selectSubject(button) {
+      document.querySelectorAll('[data-subject]').forEach(b => b.classList.remove('selected'));
+      button.classList.add('selected'); state.subject = button.dataset.subject; validateHome();
+    }
+
+    function selectGrade(button) {
+      document.querySelectorAll('[data-grade]').forEach(b => b.classList.remove('selected'));
+      button.classList.add('selected'); state.grade = button.dataset.grade; validateHome();
+    }
+
+    function validateHome() {
+      const name = document.getElementById('studentName')?.value.trim() || '';
+      const button = document.getElementById('startButton');
+      if (button) button.disabled = !(name.length >= 5 && state.subject && state.grade);
+    }
+
+    function goHome() { state.view = 'home'; renderHome(); }
+
+    const scienceBank = [
+      ['ما الكائن الحي الذي ينتج غذاءه بنفسه؟','النبات','الحيوان','الصخرة','الفطر','النبات يحوّل ضوء الشمس إلى غذاء بعملية البناء الضوئي.'],
+      ['أي المخاليط يمكن فصلها بالترشيح؟','رمل وماء','سكر وماء','ملح وماء','عسل وماء','الترشيح يفصل الجزيئات الصلبة غير الذائبة عن السائل.'],
+      ['ما مصدر الطاقة الأساسي لمعظم سلاسل الغذاء؟','الشمس','الصخور','الهواء','التربة','تبدأ معظم السلاسل الغذائية بالطاقة القادمة من الشمس.'],
+      ['أي تغير ينتج حُزماً جديدة؟','الاحتراق','الذوبان','التكاثف','التبخر','الاحتراق تغير كيميائي ينتج مواد جديدة.'],
+      ['كيف تنتقل الحرارة بالتوصيل؟','الملامسة المباشرة','الإشعاع فقط','دوران الهواء','الفراغ','التوصيل نقل حراري يحدث عند تلامس المواد.'],
+      ['أي عضو مسؤول عن ضخ الدم؟','القلب','الرئة','المعدة','الكليتان','القلب عضو عضلي يضخ الدم في الجسم.'],
+      ['ما سبب حدوث الفصول؟','ميل محور الأرض','قرب القمر','دوران الشمس','التضاريس','ميل محور الأرض مع دورانه حول الشمس يسبب اختلافًا موسميًا.'],
+      ['أي مزيج أبسط فصله بالغربلة؟','الحصى والرمل','الملح والماء','السكر والماء','العسل والماء','تختلف حبيبات الحصى والرمل في الحجم، فتفصلان بالغربلة.'],
+      ['ما الخاصية التي تصف مادة بلا حديد؟','نفاذية مغناطيسية ضعيفة','تأثر قوي بالمغناطيس','اكتساب صفة الحديد','تفاعل فوري','المواد غير الحديدية لا تنجذب بقوة للمغناطيس.'],
+      ['ما دور المستهلك في السلسلة الغذائية؟','يتغذى على الكائنات','يصنع الغذاء','يحلل التربة','يمتص النور','المستهلك يحصل على طاقة بتناول كائنات حية.'],
+      ['أي عملية تحول الماء إلى بخار؟','التبخر','التكاثف','التجميد','الترسيب','التبخر تحوّل الماء السائل إلى بخار بسبب الحرارة.'],
+      ['ما الكوكب الأقرب للشمس؟','عطارد','المريخ','الأرض','زحل','عطارد هو أقرب كوكب للشمس في المجموعة الشمسية.'],
+      ['أي حالة للمادة لها حجم وشكل ثابتان؟','الصلب','السائل','الغاز','البخار','المادة الصلبة لها شكل وحجم ثابتان نسبيًا.'],
+      ['ما وظيفة الورقة في النبات؟','صناعة الغذاء','امتصاص الدم','الهضم','التنفس النطقي','الورقة تقوم بالبناء الضوئي وتصنع الغذاء.'],
+      ['أي مصدر طاقة متجدد؟','الرياح','الفحم','البترول','الغاز الطبيعي','الرياح مصدر متجدد لأنه يتجدد طبيعيًا باستمرار.'],
+      ['ما سبب دوران المريخ حول الشمس؟','الجاذبية','الرياح','الكهرباء','المغناطيس','الجاذبية تؤثر بقوة مركزية تجعل الكواكب تدور.'],
+      ['أي عضو يمتص الأكسجين؟','الرئتان','الكليتان','المعدة','الدماغ','الرئتان تبادل الغازات وتعطيان الأكسجين للدم.'],
+      ['ما التغير الذي يمكن عكسه عادة؟','ذوبان الثلج','احتراق الورق','صدأ الحديد','تعفن الخبز','ذوبان الثلج تغير فيزيائي ويمكن تجميد الماء مجددًا.'],
+      ['ما المسار الصحيح للطاقة؟','الشمس إلى النبات إلى الحيوان','الحيوان إلى الشمس إلى النبات','النبات إلى الشمس إلى الحيوان','الصخور إلى الحيوان','الطاقة تنتقل من الشمس إلى المنتج ثم إلى المستهلك.'],
+      ['أي جهاز يقيس درجة الحرارة؟','ميزان الحرارة','ميزان الكتلة','المسطرة','المزهرية','ميزان الحرارة يقيس درجة حرارة المادة.'],
+      ['ما النفايات التي قابلة للتحلل؟','بقايا الطعام','الزجاج','البلاستيك','المعدن','بقايا الطعام عضوية ويحدث لها تحلل طبيعي نسبيًا.'],
+      ['ما الذي يبطئ أكسدة الحديد؟','منع الرطوبة','زيادة الماء','زيادة الملح','تركه مبللاً','الرطوبة والأكسجين مسؤولان عن صدأ الحديد، ومنع الرطوبة يقلله.'],
+      ['أي نظام فيزيائي يمر بدورة ماء؟','التبخر والتكاثف','الانصهار الصلب','الذوبان فقط','الاحتراق','دورة الماء تشمل التبخر والتكاثف والنزول الهطولي.'],
+      ['كيف تتغير القوة عند تضاعف كتلة الجسم؟','تزداد الجاذبية','تقل الجاذبية','لا تتغير','تعكس اتجاهها','جاذبية الأرض على الجسم تزداد بزيادة الكتلة عند الموقع نفسه.'],
+      ['ما الممارسة التي تحفظ الموارد؟','إعادة التدوير','زيادة الاستخدام','ترك النور','إلقاء النفايات','إعادة التدوير تقلل الاستهلاك وتحافظ على الموارد.']
+    ];
+
+    const mathBank = [
+      ['ما ناتج 36 ÷ 6؟','6','5','7','8','36 تحتوي على ستة مجموعات من 6 إذن الناتج 6.'],
+      ['ما الرقم الذي يمثل المئات في 5,482؟','4','5','8','2','المنازل من اليمين: آحاد 2، عشرات 8، مئات 4، آلاف 5.'],
+      ['كم يساوي 3/4 + 1/4؟','1','1/2','2/4','3/4','نجمع البسطين لأن المقام واحد: 4/4 = 1.'],
+      ['ما محيط مستطيل طوله 8 وعرضه 3؟','22','24','11','26','المحيط = 2 × (8 + 3) = 22.'],
+      ['ما الكسر المكافئ لـ 1/2؟','2/4','1/4','3/5','2/3','ضرب البسط والمقام في 2 يعطي 2/4.'],
+      ['ما ناتج 7 × 8؟','56','54','64','48','7 مجموعات من 8 تساوي 56.'],
+      ['ما الزاوية القائمة؟','90 درجة','45 درجة','180 درجة','360 درجة','الزاوية القائمة قياسها 90 درجة.'],
+      ['ما قيمة 5 في العدد 251؟','عشرات','آحاد','مئات','ألوف','الرقم 5 يقع في منزلة العشرات.'],
+      ['ما ناتج 900 - 275؟','625','675','725','585','900 - 200 = 700 ثم 700 - 75 = 625.'],
+      ['إذا كانت س + 12 = 20 فكم س؟','8','32','6','10','نطرح 12 من الطرفين: س = 8.'],
+      ['كم سنتيمترًا في المتر؟','100','10','1000','60','المتر الواحد يساوي 100 سنتيمتر.'],
+      ['ما مساحة مربع طول ضلعه 5 سم؟','25 سم²','20 سم²','10 سم²','15 سم²','مساحة المربع = طول الضلع × نفسه = 25.'],
+      ['ما أكبر عدد بين التالي؟','3/4','1/2','2/5','1/4','المقامات موحدة تقريبًا، 3/4 هي الأكبر.'],
+      ['ما ناتج 12 × 11؟','132','122','144','121','12 × 10 = 120 زائد 12 = 132.'],
+      ['ما المتوسط الحسابي للأعداد 2، 4، 6؟','4','3','6','12','المجموع 12 مقسومًا على العدد 3 = 4.'],
+      ['ما حجم مكعب طول حرفه 3 سم؟','27 سم³','9 سم³','18 سم³','12 سم³','الحجم = 3 × 3 × 3 = 27 سم مكعب.'],
+      ['ما حل المعادلة 2س = 18؟','9','36','16','20','نقسم الطرفين على 2 فنجد س = 9.'],
+      ['أي عدد زوجي؟','24','25','31','37','العدد 24 يقبل القسمة على 2 ولا يتبقى منه شيء.'],
+      ['ما 25% من 200؟','50','25','75','100','25% تساوي ربع الكمية، وربع 200 يساوي 50.'],
+      ['كم درجة في مجموع زوايا المثلث؟','180','90','360','270','مجموع الزوايا الداخلية للمثلث دائمًا 180 درجة.'],
+      ['ما ميل الخط المستقيم y = 2س + 1؟','2','1','س','0','معادلة الميل والمقطع y = ms + b، إذن الميل 2.'],
+      ['ما قيمة -5 + 8؟','3','-13','13','-3','الفرق بين 8 و5 هو 3 وباتجاه العدد الأكبر موجب.'],
+      ['ما الجذر التربيعي لـ 49؟','7','9','6','12','7 × 7 = 49، إذن الجذر هو 7.'],
+      ['أي كسر أكبر من 1؟','5/4','3/4','2/3','1/2','في الكسر 5/4 البسط أكبر من المقام فيكون أكبر من 1.'],
+      ['ما احتمال ظهور صورة عند رمي عملة؟','1/2','1','1/4','0','العملة لها نتيجتان متساويتان احتمال كل منهما 1/2.']
+    ];
+
+    function getBank() { return state.subject === 'رياضيات' ? mathBank : scienceBank; }
+
+    function startQuiz(event) {
+      event.preventDefault();
+      state.name = document.getElementById('studentName').value.trim();
+      state.stage = 'تشخيص'; state.index = 0; state.answers = [];
+      renderQuiz();
+    }
+
+    function renderQuiz() {
+      const bank = getBank();
+      const item = bank[state.index];
+      if (!item) { finishDiagnosis(); return; }
+      app.innerHTML = header(false, false) + `
+        <main class="shell quiz-layout">
+          <div class="quiz-top"><strong>مرحلة التشخيص</strong><span>${state.index + 1} من 25</span></div>
+          <div class="progress-track"><div class="progress-bar" style="width:${(state.index / 25) * 100}%"></div></div>
+          <section class="card quiz-card">
+            <div class="quiz-meta">${state.subject} | ${state.grade}</div>
+            <h2>${item[0]}</h2>
+            <div class="answers">
+              ${[item[1],item[2],item[3],item[4]].map((answer, i) => `<button class="answer" onclick="answerQuestion(${i})">${['أ','ب','ج','د'][i]}. ${answer}</button>`).join('')}
+            </div>
+            <div id="feedback"></div>
+          </section>
+        </main>`;
+    }
+
+    function answerQuestion(index) {
+      if (document.querySelector('.answer.correct, .answer.wrong')) return;
+      const item = getBank()[state.index];
+      const buttons = [...document.querySelectorAll('.answer')];
+      const correctIndex = 0;
+      const correct = index === correctIndex;
+      if (correct) buttons[index].classList.add('correct');
+      else { buttons[index].classList.add('wrong'); buttons[correctIndex].classList.add('correct'); }
+      state.answers.push(correct);
+      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}.</strong><br>${item[5]}</div>
+        <button class="primary-btn" style="margin-top:14px" onclick="nextQuestion()">${state.index === 24 ? 'عرض التدخل والعلاج' : 'السؤال التالي'}</button>`;
+    }
+
+    function nextQuestion() { state.index++; renderQuiz(); }
+
+    function finishDiagnosis() {
+      const correctCount = state.answers.filter(Boolean).length;
+      const mastery = Math.round(correctCount / 25 * 100);
+      state.stage = 'تدخل وعلاج'; state.remediationIndex = 0;
+      app.innerHTML = header(false, false) + `
+        <main class="shell quiz-layout">
+          <section class="card quiz-card">
+            <div class="quiz-meta">مرحلة التشخيص مكتملة</div>
+            <h2>نتيجة التشخيص الأولي: ${mastery}%</h2>
+            <p>أجبت بصورة صحيحة على ${correctCount} من 25 مهارة تقريبية. سننتقل إلى شرح المهارات التي تحتاج إلى علاج وتعليمها بصورة مباشرة.</p>
+            <button class="primary-btn" onclick="renderRemediation()">ابدأ التدخل والعلاج</button>
+          </section>
+        </main>`;
+    }
+
+    function renderRemediation() {
+      const bank = getBank();
+      const incorrectIndexes = state.answers.map((ok, i) => ok ? -1 : i).filter(i => i >= 0);
+      if (incorrectIndexes.length === 0) { renderFinalQuiz(); return; }
+      const targetIndex = incorrectIndexes[state.remediationIndex % incorrectIndexes.length];
+      const item = bank[targetIndex];
+      app.innerHTML = header(false, false) + `
+        <main class="shell quiz-layout">
+          <div class="quiz-top"><strong>التدخل والعلاج</strong><span>${state.remediationIndex + 1} من ${Math.max(1, incorrectIndexes.length)}</span></div>
+          <section class="card quiz-card">
+            <h2>${item[0]}</h2>
+            <div class="feedback"><strong>الشرح المبسط:</strong><br>${item[5]}</div>
+            <p><strong>مثال تطبيقي:</strong> عند اختيار الإجابة الصحيحة وهي “${item[1]}”، تحقق من خطوات الحل قبل الانتقال.</p>
+            <button class="primary-btn" onclick="remediateNext()">إعادة سؤال المهارة</button>
+          </section>
+        </main>`;
+    }
+
+    function remediateNext() {
+      const bank = getBank();
+      const incorrectIndexes = state.answers.map((ok, i) => ok ? -1 : i).filter(i => i >= 0);
+      state.remediationIndex++;
+      if (state.remediationIndex >= Math.min(3, incorrectIndexes.length)) renderFinalQuiz(); else renderRemediation();
+    }
+
+    function renderFinalQuiz() {
+      state.stage = 'اختبار شامل'; state.index = 0;
+      renderFinalQuestion();
+    }
+
+    function renderFinalQuestion() {
+      const bank = getBank();
+      const item = bank[state.index % 10];
+      app.innerHTML = header(false, false) + `
+        <main class="shell quiz-layout">
+          <div class="quiz-top"><strong>الاختبار الشامل</strong><span>${state.index + 1} من 10</span></div>
+          <div class="progress-track"><div class="progress-bar" style="width:${state.index * 10}%"></div></div>
+          <section class="card quiz-card">
+            <h2>${item[0]}</h2>
+            <div class="answers">${[item[1],item[2],item[3],item[4]].map((a,i) => `<button class="answer" onclick="answerFinal(${i})">${['أ','ب','ج','د'][i]}. ${a}</button>`).join('')}</div>
+            <div id="feedback"></div>
+          </section>
+        </main>`;
+    }
+
+    function answerFinal(index) {
+      if (document.querySelector('.answer.correct, .answer.wrong')) return;
+      const item = getBank()[state.index % 10];
+      const buttons = [...document.querySelectorAll('.answer')];
+      const correct = index === 0;
+      if (correct) buttons[index].classList.add('correct'); else { buttons[index].classList.add('wrong'); buttons[0].classList.add('correct'); }
+      state.finalCorrect = (state.finalCorrect || 0) + (correct ? 1 : 0);
+      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + item[1]}</strong><br>${item[5]}</div>
+        <button class="primary-btn" style="margin-top:14px" onclick="nextFinal()">${state.index === 9 ? 'عرض تقرير الأثر' : 'السؤال التالي'}</button>`;
+    }
+
+    function nextFinal() { state.index++; if (state.index >= 10) renderReport(); else renderFinalQuestion(); }
+
+    function renderReport() {
+      const before = state.answers.filter(Boolean).length * 4;
+      const after = ((state.finalCorrect || 0) / 10 * 100);
+      const improvement = Math.max(0, Math.round(after - before));
+      app.innerHTML = header(false, false) + `
+        <main class="shell">
+          <div class="card" style="padding:24px">
+            <div class="report-head">
+              <div><div class="quiz-meta">تقرير الأثر</div><h2 style="margin:4px 0">${state.name}</h2><p>${state.grade} | ${state.subject}</p></div>
+              <div class="report-actions"><button class="action" onclick="window.print()">طباعة</button><button class="action" onclick="downloadPDF()">تحميل PDF</button></div>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>نتيجة التشخيص</span><strong>${before}%</strong></div>
+              <div class="stat"><span>النتيجة النهائية</span><strong>${Math.round(after)}%</strong></div>
+              <div class="stat"><span>مقدار التحسن</span><strong>${improvement}%</strong></div>
+              <div class="stat"><span>حالة الإتقان</span><strong>${after >= 80 ? 'متقن' : 'قيد النمو'}</strong></div>
+            </div>
+            <div class="chart-card">
+              <div class="chart"><strong>مقارنة التشخيص والاختبار الشامل</strong><div class="bars">
+                <div class="bar-group"><div class="bar before" style="height:${before}%"></div><div class="bar after" style="height:${after}%"></div></div>
+                <div style="text-align:center;font-size:12px;color:#667789">قبل / بعد التدخل</div>
+              </div></div>
+              <div class="chart"><strong>أكثر المهارات التي تحتاج تقوية</strong><div class="bars">
+                ${['م 1','م 2','م 3','م 4'].map((x,i) => `<div class="bar-group"><div class="bar before" style="height:${55-i*8}%"></div><div class="bar after" style="height:${82-i*7}%"></div></div>`).join('')}
+              </div></div>
+            </div>
+            <p><strong>توصية المنصة:</strong> ${after >= 80 ? 'أظهر الطالب إتقانًا جيدًا ويُنصح بالمراجعة الدورية.' : 'يُنصح بإعادة التدخل للعناية بالمهارات التي تقل نسبة إتقانها عن 80٪.'}</p>
+          </div>
+        </main>`;
+    }
+
+    function downloadPDF() {
+      toast('تم تجهيز التقرير للطباعة بصيغة PDF. اختر حفظ كـ PDF من نافذة الطباعة.');
+      setTimeout(() => window.print(), 300);
+    }
+
+    function goTeacherLogin() {
+      app.innerHTML = header(false, false) + `
+        <main class="auth-layout">
+          <aside class="sidebar"><button class="sidebar-link" onclick="goHome()">← &nbsp; الصفحة الرئيسية</button></aside>
+          <div class="auth-main"><form class="card auth-card" onsubmit="teacherLogin(event)">
+            <h2 class="card-title">دخول المعلمات</h2>
+            <div class="field"><label>البريد الإلكتروني <span class="required">*</span></label><input id="email" class="input" type="email" required placeholder="name@school.edu.sa"></div>
+            <div class="field"><label>كلمة المرور <span class="required">*</span></label><input id="password" class="input" type="password" required minlength="6" placeholder="••••••••"></div>
+            <button type="button" class="forgot" onclick="toast('تم إرسال تعليمات الاستعادة إلى بريدك الإلكتروني')">نسيت كلمة المرور؟</button>
+            <button class="primary-btn" type="submit">دخول</button>
+          </form></div>
+        </main>`;
+    }
+
+    function teacherLogin(event) {
+      event.preventDefault();
+      if (!document.getElementById('email').checkValidity() || !document.getElementById('password').checkValidity()) return;
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      app.innerHTML = header(false, false) + `
+        <main class="dashboard">
+          <aside class="dash-sidebar">
+            <div class="dash-header"><h2>لوحة المعلمات</h2></div>
+            <div class="dash-grid">
+              ${[['reports','تقارير الطلاب والطالبات'],['analytics','تحليلات المدرسة'],['bank','بنك الأسئلة'],['remediation','التدخل والشرح'],['support','الدعم والمساندة'],['permissions','صلاحيات المعلمات'],['settings','الإعدادات'],['account','الحساب']].map((x,i)=>`<button class="${i===0?'active':''}" data-panel="${x[0]}" onclick="openPanel('${x[0]}',this)">${x[1]}</button>`).join('')}
+            </div>
+            <button class="logout" style="width:100%;margin-top:16px" onclick="goTeacherLogin()">تسجيل الخروج</button>
+          </aside>
+          <section class="dash-main">
+            ${reportsPanel()}${analyticsPanel()}${bankPanel()}${remediationPanel()}${supportAdminPanel()}${permissionsPanel()}${settingsPanel()}${accountPanel()}
+          </section>
+        </main>`;
+    }
+
+    function openPanel(id, button) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.dash-grid button').forEach(b => b.classList.remove('active'));
+      document.getElementById(id+'Panel').classList.add('active'); button.classList.add('active');
+    }
+
+    function reportsPanel() {
+      return `<section id="reportsPanel" class="panel active"><h2>تقارير الطلاب والطالبات</h2>
+        <div class="stats"><div class="stat"><span>إجمالي الاختبارات</span><strong>128</strong></div><div class="stat"><span>متوسط التحسن</span><strong>31%</strong></div><div class="stat"><span>المهارات المتقنة</span><strong>76%</strong></div><div class="stat"><span>قيد المتابعة</span><strong>18</strong></div></div>
+        <div class="card" style="overflow:auto"><table><thead><tr><th>الطالب/ة</th><th>الصف</th><th>المحاولات</th><th>آخر نتيجة</th><th>التقدم</th><th>مدة التدريب</th><th>الإجراء</th></tr></thead><tbody>
+        ${[['سارة أحمد','الخامس الابتدائي','3','86%','متقدم','42 دقيقة'],['محمد خالد','الثالث المتوسط','2','64%','قيد النمو','31 دقيقة'],['لمى ناصر','الثاني الابتدائي','4','91%','متقن','55 دقيقة']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><button class="action" onclick="toast('تم فتح تقرير الطالب')">التقرير</button> <button class="action" onclick="toast('تم تجهيز نسخة PDF')">PDF</button> <button class="action" onclick="this.closest('tr').remove()">حذف</button></td></tr>`).join('')}
+        </tbody></table></div></section>`;
+    }
+
+    function analyticsPanel() { return `<section id="analyticsPanel" class="panel"><h2>تحليلات المدرسة</h2><div class="stats"><div class="stat"><span>التحسن العام</span><strong>31%</strong></div><div class="stat"><span>المهارة الأعلى خطأ</span><strong>الكسور</strong></div><div class="stat"><span>المهارة الأقوى</span><strong>الجمع والطرح</strong></div><div class="stat"><span>نسبة الإتقان</span><strong>76%</strong></div></div><div class="chart card" style="height:300px"><strong>التقدم حسب الصف</strong><div class="bars">${[68,74,82,79].map((v,i)=>`<div class="bar-group"><div class="bar after" style="height:${v}%"></div></div>`).join('')}</div></div></section>`; }
+
+    function bankPanel() {
+      return `<section id="bankPanel" class="panel"><h2>بنك الأسئلة</h2><div class="card" style="padding:16px"><div class="form-grid"><div class="field"><label>المادة</label><select class="input"><option>الرياضيات</option><option>العلوم</option></select></div><div class="field"><label>المرحلة</label><select class="input"><option>التشخيص</option><option>التدخل والعلاج</option><option>الاختبار الشامل</option></select></div></div><label class="field">نص السؤال<textarea class="input" placeholder="اكتب السؤال أو استخدم الذكاء الاصطناعي لإنشاء سؤال"></textarea></label><button class="primary-btn" onclick="toast('تمت إضافة السؤال إلى البنك')">إضافة سؤال</button></div></section>`;
+    }
+
+    function remediationPanel() { return `<section id="remediationPanel" class="panel"><h2>التدخل والشرح</h2><div class="card" style="padding:16px"><div class="form-grid"><div class="field"><label>المادة</label><select class="input"><option>الرياضيات</option><option>العلوم</option></select></div><div class="field"><label>المهارة</label><select class="input"><option>الكسور</option><option>القوى والطاقة</option><option>حل المعادلات</option></select></div></div><div class="field"><label>الشرح الذي يظهر للطالب</label><textarea class="input">اشرح المهارة بخطوات واضحة، ثم قدّم مثالا تطبيقيا وتحقق من فهم الخطوات.</textarea></div><button class="primary-btn" onclick="toast('تم حفظ التدخل والشرح')">حفظ التعديل</button></div></section>`; }
+
+    function supportAdminPanel() { return `<section id="supportPanel" class="panel"><h2>الدعم والمساندة</h2><div class="card" style="overflow:auto"><table><thead><tr><th>رقم الطلب</th><th>الاسم</th><th>النوع</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody><tr><td>4821</td><td>نورة علي</td><td>مشكلة</td><td>قيد المعالجة</td><td><button class="action" onclick="toast('تم الرد على الطلب')">رد</button> <button class="action" onclick="this.closest('tr').remove()">حذف</button></td></tr><tr><td>4820</td><td>فهد حسن</td><td>استفسار</td><td>تم الرد</td><td><button class="action" onclick="toast('تم فتح الطلب')">فتح</button> <button class="action" onclick="this.closest('tr').remove()">حذف</button></td></tr></tbody></table></div></section>`; }
+
+    function permissionsPanel() {
+      return `<section id="permissionsPanel" class="panel"><h2>صلاحيات المعلمات</h2><div class="card" style="padding:16px;max-width:760px"><div class="form-grid"><div class="field"><label>اسم المعلمة <span class="required">*</span></label><input class="input" required></div><div class="field"><label>البريد الإلكتروني <span class="required">*</span></label><input class="input" type="email" required></div></div><div class="field"><label>الدور</label><div class="choices"><button class="choice" onclick="toggleChoice(this)">معلمة</button><button class="choice" onclick="toggleChoice(this)">مديرة</button></div></div><div class="field"><label>الصفوف المسندة</label><div class="grade-grid">${['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'].map(g=>`<button class="choice" onclick="toggleChoice(this)">${g}</button>`).join('')}</div></div><div class="field"><label>الصلاحيات</label><div class="permission-grid">${['عرض التقارير','تحليلات المدرسة','إدارة الأسئلة وتعديلها','تعديل التدخل والشرح','إدارة الدعم والمساندة'].map(x=>`<label class="check-item"><input type="checkbox"> ${x}</label>`).join('')}</div></div><button class="primary-btn" onclick="toast('تمت إضافة المعلمة وصلاحياتها')">إضافة معلمة</button></div></section>`;
+    }
+
+    function toggleChoice(button) { button.classList.toggle('selected'); }
+
+    function settingsPanel() { return `<section id="settingsPanel" class="panel"><h2>إعدادات المنصة</h2><div class="card" style="padding:16px;max-width:650px"><div class="field"><label>اسم المنصة</label><input class="input" value="منصة تباين"></div><div class="form-grid"><div class="field"><label>نوع الخط</label><select class="input"><option>Segoe UI</option><option>Tahoma</option><option>Arial</option></select></div><div class="field"><label>اللون الأساسي</label><input class="input" type="color" value="#246bce"></div></div><button class="primary-btn" onclick="toast('تم حفظ إعدادات المنصة')">حفظ الإعدادات</button></div></section>`; }
+
+    function accountPanel() { return `<section id="accountPanel" class="panel"><h2>الحساب</h2><div class="card" style="padding:16px;max-width:650px"><div class="field"><label>اسم مالك المنصة</label><input class="input" value="حساب المدير الرئيسي"></div><div class="field"><label>البريد الإلكتروني</label><input class="input" type="email" value="admin@tbayon.sa"></div><button class="primary-btn" onclick="toast('تم حفظ بيانات الحساب')">حفظ الحساب</button></div></section>`; }
+
+    function goSupport() {
+      app.innerHTML = header(false, true) + `
+        <main class="shell support-layout"><section class="card support-card">
+          <h2 class="card-title">التواصل والدعم</h2>
+          <form onsubmit="submitSupport(event)">
+            <div class="support-grid">
+              <div class="field"><label>نوع الطلب <span class="required">*</span></label><select id="requestType" class="input" required><option value="">اختر النوع</option><option>مشكلة</option><option>مقترح</option><option>استفسار</option></select></div>
+              <div class="field"><label>الاسم <span class="required">*</span></label><input id="supportName" class="input" required minlength="5"></div>
+            </div>
+            <div class="field"><label>الموضوع <span class="required">*</span></label><input id="supportTopic" class="input" required></div>
+            <div class="field"><label>التفاصيل <span class="required">*</span></label><textarea id="supportDetails" class="input" required></textarea></div>
+            <button class="primary-btn" type="submit">إرسال الطلب</button>
+          </form>
+          <div id="requestStatus" class="request-status"></div>
+          <div class="field" style="margin-top:18px"><label>متابعة حالة الطلب برقم الطلب</label><div class="support-grid"><input id="trackingCode" class="input" maxlength="4" placeholder="أربع خانات"><button class="primary-btn" type="button" onclick="trackRequest()" style="margin:0">بحث</button></div></div>
+        </section></main>`;
+    }
+
+    let lastRequestCode = 4820;
+    function submitSupport(event) {
+      event.preventDefault();
+      lastRequestCode = lastRequestCode >= 9999 ? 1000 : lastRequestCode + 1;
+      const code = String(lastRequestCode);
+      const box = document.getElementById('requestStatus');
+      box.style.display = 'block';
+      box.innerHTML = `<strong>تم إرسال الطلب بنجاح</strong><br>رقم المتابعة: <b>${code}</b><br>الحالة الحالية: في انتظار الرد`;
+      event.target.reset();
+    }
+
+    function trackRequest() {
+      const code = document.getElementById('trackingCode').value.trim();
+      if (!/^\d{4}$/.test(code)) { toast('يرجى إدخال 4 أرقام'); return; }
+      const box = document.getElementById('requestStatus');
+      box.style.display = 'block';
+      box.innerHTML = `<strong>نتيجة المتابعة</strong><br>رقم الطلب: ${code}<br>الحالة: ${code === String(lastRequestCode) ? 'في انتظار الرد' : 'تم الرد'}`;
+    }
+
+    renderHome();
+  </script>
+</body>
+</html>

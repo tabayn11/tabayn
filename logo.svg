@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">شعار منصة تباين</title>
+  <desc id="description">شعار علمي يمثل العلم والرياضيات وحرف التاء باسم المنصة</desc>
+  <defs>
+    <linearGradient id="ring" x1="72" y1="54" x2="440" y2="458" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#246bce"/>
+      <stop offset="0.52" stop-color="#138c84"/>
+      <stop offset="1" stop-color="#f2b84b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="236" fill="#ffffff" stroke="url(#ring)" stroke-width="28"/>
+  <circle cx="256" cy="256" r="190" fill="#f7fbff"/>
+  <g fill="none" stroke="#17324d" stroke-width="12" stroke-linecap="round" stroke-opacity="0.18">
+    <ellipse cx="256" cy="256" rx="148" ry="58" transform="rotate(38 256 256)"/>
+    <ellipse cx="256" cy="256" rx="148" ry="58" transform="rotate(-38 256 256)"/>
+  </g>
+  <circle cx="256" cy="256" r="112" fill="#ffffff" stroke="#246bce" stroke-width="8"/>
+  <path d="M192 176h128v34h-47v142h-39V210h-42z" fill="#17324d"/>
+  <circle cx="210" cy="145" r="18" fill="#246bce"/>
+  <circle cx="256" cy="145" r="18" fill="#138c84"/>
+  <circle cx="302" cy="145" r="18" fill="#f2b84b"/>
+  <circle cx="374" cy="152" r="13" fill="#246bce" stroke="#fff" stroke-width="5"/>
+  <circle cx="127" cy="344" r="13" fill="#138c84" stroke="#fff" stroke-width="5"/>
+  <circle cx="349" cy="374" r="13" fill="#f2b84b" stroke="#fff" stroke-width="5"/>
+</svg>
