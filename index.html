@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>منصة تباين</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <meta name="supabase-url" content="">
+  <meta name="supabase-anon-key" content="">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
   <style>
     :root {
       --navy: #17324d;
@@ -78,6 +82,8 @@
     .field { margin-bottom: 16px; }
     .field label { display: block; font-weight: 750; margin-bottom: 8px; }
     .required { color: var(--danger); }
+    .science-notice { display: none; margin: 10px 0 16px; padding: 11px 12px; border-radius: 7px; background: #fff0ef; border: 1px solid #ecc3c0; color: #9d3434; line-height: 1.7; font-weight: 750; }
+    .science-notice.show { display: block; }
     .input {
       width: 100%; min-height: 46px; border: 1px solid #cbd7e2; border-radius: 7px;
       background: white; padding: 10px 12px; color: var(--ink); outline: none;
@@ -102,9 +108,12 @@
     .auth-layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 82px); }
     .sidebar { background: white; border-left: 1px solid var(--line); padding: 18px; }
     .sidebar-link {
-      width: 100%; border: 0; background: transparent; text-align: right; min-height: 44px;
-      border-radius: 7px; padding: 9px 12px; color: var(--navy); font-weight: 700;
+      width: 100%; border: 0; background: transparent; text-align: right; min-height: 52px;
+      border-radius: 7px; padding: 12px 14px; color: var(--navy); font-weight: 800; font-size: 17px;
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+      direction: ltr;
     }
+    .sidebar-link .home-arrow { font-size: 26px; line-height: 1; font-weight: 700; }
     .sidebar-link:hover, .sidebar-link.active { background: var(--sky); }
     .auth-main { display: grid; place-items: start center; padding: 58px 20px; }
     .auth-card { width: min(470px, 100%); padding: 28px; }
@@ -166,6 +175,25 @@
     .check-item { border: 1px solid var(--line); padding: 10px; border-radius: 7px; }
     .toast { position: fixed; left: 20px; bottom: 20px; background: var(--navy); color: white; padding: 12px 16px; border-radius: 7px; transform: translateY(100px); transition: .25s; z-index: 50; }
     .toast.show { transform: translateY(0); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(23,50,77,.42); display: grid; place-items: center; padding: 20px; z-index: 100; }
+    .modal { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: white; border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 18px 48px rgba(23,50,77,.24); padding: 22px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .modal-head h3 { margin: 0; color: var(--navy); }
+    .close-modal { border: 0; background: #edf2f6; border-radius: 50%; width: 38px; height: 38px; font-size: 20px; }
+    .manager-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .add-btn { width: auto; min-height: 44px; padding: 8px 18px; margin: 0; }
+    .question-list, .remediation-list { display: grid; gap: 10px; }
+    .manage-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+    .manage-row strong { color: var(--navy); }
+    .manage-meta { color: var(--muted); font-size: 13px; margin-top: 5px; }
+    .manage-actions { display: flex; gap: 6px; }
+    .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .grade-axis { height: 34px; display: grid; grid-template-columns: repeat(9,1fr); gap: 8px; align-items: end; border-top: 1px solid #aebdca; padding-top: 8px; }
+    .grade-axis span { font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 800px) { .filter-grid { grid-template-columns: 1fr; } }
+    .correct-picker { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+    .correct-picker label { border: 1px solid var(--line); border-radius: 7px; padding: 9px; text-align: center; }
 
     @media (max-width: 800px) {
       .topbar { height: auto; min-height: 76px; }
@@ -193,14 +221,39 @@
 <body>
   <div id="app" class="app"></div>
   <div id="toast" class="toast"></div>
+  <div id="modalHost"></div>
 
   <script>
     const app = document.getElementById('app');
     const toastEl = document.getElementById('toast');
 
+    const supabaseUrl = window.SUPABASE_CONFIG?.url || document.querySelector('meta[name="supabase-url"]')?.content;
+    const supabaseAnonKey = window.SUPABASE_CONFIG?.anonKey || document.querySelector('meta[name="supabase-anon-key"]')?.content;
+    const supabaseClient = supabaseUrl && supabaseAnonKey && window.supabase?.createClient
+      ? window.supabase.createClient(supabaseUrl, supabaseAnonKey)
+      : null;
+
     const state = {
       view: 'home', subject: '', grade: '', name: '', stage: 'تشخيص', index: 0,
-      answers: [], remediationIndex: 0, teacher: 'أ. نورة السعيد'
+      answers: [], remediationIndex: 0, teacher: 'أ. نورة السعيد', bankGenerated: false,
+      manageQuestions: [
+        { id: 1, subject: 'رياضيات', grade: 'الثالث الابتدائي', stage: 'التشخيص', question: 'ما قيمة الرقم 4 في العدد 4725؟', options: ['آلاف', 'مئات', 'عشرات', 'آحاد'], correct: 0, explanation: 'الرقم 4 يقع في منزلة الآلاف.' },
+        { id: 2, subject: 'رياضيات', grade: 'السادس الابتدائي', stage: 'التشخيص', question: 'ما ناتج جمع الكسرين 2/5 و1/5؟', options: ['3/5', '3/10', '2/10', '1/5'], correct: 0, explanation: 'نجمع البسطين عند تشابه المقامات ونثبت المقام.' },
+        { id: 3, subject: 'رياضيات', grade: 'الثالث المتوسط', stage: 'الاختبار الشامل', question: 'ما ميل المستقيم ص = 3س + 2؟', options: ['3', '-2', '2', '-3'], correct: 0, explanation: 'ميل المستقيم هو معامل المتغير س.' },
+        { id: 4, subject: 'علوم', grade: 'السادس الابتدائي', stage: 'التشخيص', question: 'ما الوظيفة الأساسية للبلاستيدات الخضراء؟', options: ['البناء الضوئي', 'الهضم', 'النقل', 'التنفس الخارجي'], correct: 0, explanation: 'تحتوي البلاستيدات الخضراء على الكلوروفيل وتصنع الغذاء ضوئيًا.' },
+        { id: 5, subject: 'علوم', grade: 'الثالث المتوسط', stage: 'التدخل والعلاج', question: 'كيف نحسب الزخم؟', options: ['الكتلة × السرعة', 'الكتلة ÷ السرعة', 'الكتلة + السرعة', 'الكتلة − الزمن'], correct: 0, explanation: 'الزخم يساوي كتلة الجسم مضروبة في سرعته.' }
+      ],
+      supportRequests: [
+        { id: 4821, name: 'نورة علي', type: 'مشكلة', subject: 'الرياضيات', grade: 'الخامس الابتدائي', topic: 'تعطل زر بدء الاختبار', details: 'لا يمكنني بدء اختبار مادة الرياضيات بعد اختيار الصف الخامس الابتدائي.', status: 'قيد المعالجة', solution: '' },
+        { id: 4820, name: 'فهد حسن', type: 'استفسار', subject: 'العلوم', grade: 'السادس الابتدائي', topic: 'إعادة مرحلة التدخل', details: 'أرغب بمعرفة إمكانية إعادة التدخل للمهارة التي لم يتقنها الطالب.', status: 'تم الرد', solution: 'يمكن إعادة التدخل من التقرير بالضغط على مهارة تحتاج تقوية وبدء نشاطها.' }
+      ],
+      manageRemediations: [
+        { id: 1, subject: 'رياضيات', grade: 'الثالث الابتدائي', skill: 'القيمة المنزلية', explanation: 'قسّم العدد إلى منزلة الآحاد والعشرات والمئات والآلاف، وحدد مكان كل رقم.', intervention: 'قدّم للطالب جداول المنازل وأسئلة عكسية على قراءة العدد وكتابته.' },
+        { id: 2, subject: 'رياضيات', grade: 'السادس الابتدائي', skill: 'العمليات على الكسور', explanation: 'وحّد المقامات عند الجمع والطرح، وبسّط الناتج إلى أبسط صورة.', intervention: 'ابدأ بأمثلة تشابه المقامات، ثم انتقل إلى المقامات المختلفة والنماذج البصرية.' },
+        { id: 3, subject: 'رياضيات', grade: 'الثالث المتوسط', skill: 'المعادلات الخطية', explanation: 'نفّذ العمليات المتناظرة على طرفي المعادلة للوصول إلى قيمة المتغير.', intervention: 'حلل الخطوات على ميزان الكتل، ثم انتقل إلى المعادلات ذات المتغيرين.' },
+        { id: 4, subject: 'علوم', grade: 'السادس الابتدائي', skill: 'تركيب الخلية ووظائفها', explanation: 'اربط كل تركيب خلوي بوظيفته الحيوية داخل الخلية.', intervention: 'استخدم مخططًا مؤونًا للخلية واطلب تسمية التراكيب وربطها بوظائفها.' },
+        { id: 5, subject: 'علوم', grade: 'الثالث المتوسط', skill: 'قوانين نيوتن والحركة', explanation: 'حدّد القوة المحصلة، ثم اربطها بالكتلة والتسارع حسب القانون المناسب.', intervention: 'اعرض أمثلة حركية بسيطة ثم قارن القانون الأول والثاني والثالث.' }
+      ]
     };
 
     function logo() {
@@ -225,7 +278,7 @@
     }
 
     function renderHome() {
-      app.innerHTML = header(true, true) + `
+      app.innerHTML = header(false, true) + `
         <main class="shell"><section class="hero">
           <div class="intro">
             <h1>تعلم بوضوح، وتقدّم بثقة</h1>
@@ -236,7 +289,7 @@
             <h2 class="card-title">ابدأ التعلم</h2>
             <div class="field">
               <label>اسم الطالب/ة <span class="required">*</span></label>
-              <input class="input" id="studentName" placeholder="ادخل الاسم الثلاثي" required minlength="5" oninput="validateHome()">
+              <input class="input" id="studentName" placeholder="ادخل الاسم الثلاثي" required minlength="3" oninput="validateHome()">
             </div>
             <div class="field">
               <label>اختر المادة <span class="required">*</span></label>
@@ -245,6 +298,7 @@
                 <button type="button" class="choice" data-subject="رياضيات" onclick="selectSubject(this)">رياضيات</button>
               </div>
             </div>
+            <div id="scienceNotice" class="science-notice">لا يوجد لمادة العلوم اختبارات في الصف الأول أو الثاني أو الثالث الابتدائي.</div>
             <div class="field">
               <label>اختر صفك الدراسي <span class="required">*</span></label>
               <div class="grade-grid">
@@ -269,7 +323,10 @@
     function validateHome() {
       const name = document.getElementById('studentName')?.value.trim() || '';
       const button = document.getElementById('startButton');
-      if (button) button.disabled = !(name.length >= 5 && state.subject && state.grade);
+      const notice = document.getElementById('scienceNotice');
+      const primaryScience = state.subject === 'علوم' && ['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي'].includes(state.grade);
+      if (notice) notice.classList.toggle('show', primaryScience);
+      if (button) button.disabled = !(name.length >= 3 && state.subject && state.grade && !primaryScience);
     }
 
     function goHome() { state.view = 'home'; renderHome(); }
@@ -330,10 +387,239 @@
       ['ما احتمال ظهور صورة عند رمي عملة؟','1/2','1','1/4','0','العملة لها نتيجتان متساويتان احتمال كل منهما 1/2.']
     ];
 
-    function getBank() { return state.subject === 'رياضيات' ? mathBank : scienceBank; }
+    const mathGrade3 = [
+      ['ما قيمة الرقم 4 في العدد 4,725؟','آلاف','مئات','عشرات','آحاد','الرقم 4 يقع في منزلة الآلاف.'],
+      ['ما الكسر المكافئ لـ 1/2؟','2/4','1/4','3/4','2/3','ضرب بسط الكسر ومقامه في العدد نفسه يعطينا كسرًا مكافئًا.'],
+      ['ما ناتج 245 + 138؟','383','373','485','363','نجمع الآحاد ثم العشرات ثم المئات مع إعادة التجميع عند الحاجة.'],
+      ['ما ناتج 516 - 209؟','307','305','327','301','نطرح منزلة بمنزلة ونستخدم إعادة التجميع عند نقص القيمة.'],
+      ['ما ناتج 7 × 8؟','56','54','64','48','حاصل ضرب 7 في 8 يساوي 56.'],
+      ['ما ناتج 54 ÷ 6؟','9','8','7','6','إذا قسمنا 54 إلى 6 أجزاء متساوية كان الناتج 9.'],
+      ['ما محيط مستطيل عرضه 3 سم وطوله 5 سم؟','16 سم','15 سم','8 سم','13 سم','المحيط يساوي 2 × (الطول + العرض) = 16 سم.'],
+      ['ما مساحة مستطيل طوله 6 سم وعرضه 4 سم؟','24 سم²','20 سم²','12 سم²','10 سم²','مساحة المستطيل = الطول × العرض.'],
+      ['كم سنتيمترًا في المتر؟','100','10','1000','60','المتر الواحد يساوي 100 سنتيمتر.'],
+      ['إذا كان مع فهد 45 ريالًا وأنفق 18 ريالًا، فكم بقي؟','27 ريالًا','28 ريالًا','63 ريالًا','37 ريالًا','نطرح 18 من 45 فنجد أن الباقي 27 ريالًا.'],
+      ['أي الأعداد زوجي؟','248','245','247','249','العدد الزوجي يقبل القسمة على 2 وتنتهي آحاده بزوجي.'],
+      ['رتب تصاعديًا: 82، 29، 51','29، 51، 82','82، 51، 29','51، 29، 82','29، 51، 82','نقارن الأعداد من الأصغر إلى الأكبر.'],
+      ['ما نوع الزاوية التي قياسها 90 درجة؟','قائمة','حادة','منفرجة','مستقيمة','الزاوية القائمة قياسها 90 درجة.'],
+      ['كم محور تماثل للمربع؟','4','2','1','3','للمربع أربعة محاور تماثل.'],
+      ['ما شكل المخروط؟','قاعدته دائرة ورأس واحد','كل أوجهه مربعات','له قاعدتان مستطيلتان','له رأسين','المخروط له قاعدة دائرية وسطح منحني ورأس واحد.'],
+      ['ما عدد دقائق نصف ساعة؟','30','15','60','45','نصف الساعة يساوي ثلاثين دقيقة.'],
+      ['اكتب الكسر الذي يمثل ثلاثة أجزاء من أربعة.','3/4','4/3','1/4','3/1','البسط يساوي الأجزاء الملونة والمقام يساوي عدد جميع الأجزاء.'],
+      ['أي كسر أكبر: 1/2 أم 1/4؟','1/2','1/4','متساويان','لا يمكن المقارنة','عند توحيد الكل تكون نصفه أكبر من ربعها.'],
+      ['اكمل النمط: 5، 10، 15، ___','20','25','18','16','القاعدة جمع 5 في كل مرة.'],
+      ['في خاصية الإبدال، 3 + 7 يساوي','7 + 3','3 - 7','7 × 3','7 - 3','تغيير ترتيب الأعداد في الجمع لا يغير الناتج.'],
+      ['ما حاصل ضرب 4 × 0؟','0','4','40','1','ضرب أي عدد في الصفر يساوي صفرًا.'],
+      ['كم قطعة نقدية تساوي 100 ريال؟','مئة ريال','99 ريالًا','10 ريالات','50 ريالًا','مئة ريال هي القيمة المطلوبة.'],
+      ['ما متوسط الأعداد 2، 4، 6؟','4','3','6','12','المجموع 12 مقسوم على العدد 3 يساوي 4.'],
+      ['ما صيغة العدد الثمانية مئة وتسعة؟','809','890','80','908','ثمانمئة تسعة تُكتب 809.'],
+      ['ما تقدير 489 إلى أقرب مئة؟','500','400','480','490','لأن العشرات 8 فإن التقريب إلى أقرب مئة يعطي 500.']
+    ];
+
+    const grade6MathBank = [
+      ['ما الصورة التحليلية للعدد 205,341؟','200000 + 5000 + 300 + 40 + 1','205000 + 341','200000 + 500 + 341','205341','الصورة التحليلية تفصل قيمة كل منزلة في العدد.'],
+      ['ما الكسر المكافئ لـ 3/4؟','6/8','3/8','4/6','9/12','يكبر البسط والمقام بالمضاعف نفسه.'],
+      ['حوّل الكسر 7/4 إلى عدد كسري.','1 3/4','2 1/4','3 1/4','4 1/7','القيمة الأكبر من الكل تعني عددًا كليًا وكسرًا متبقيًا.'],
+      ['ما ناتج 125 × 24؟','3000','1500','2400','3125','نستخدم استراتيجية القيمة المنزلية لإيجاد الناتج.'],
+      ['ما ناتج 1440 ÷ 12؟','120','12','108','144','12 × 120 = 1440.'],
+      ['ما ناتج 2/5 + 1/5؟','3/5','3/10','2/10','1/5','نجمع البسطين ويثبت المقام عند تشابه المقامات.'],
+      ['ما ناتج 1/2 + 1/3؟','5/6','2/5','2/6','1/6','المقام المشترك هو 6.'],
+      ['ما ناتج 0.25 + 0.75؟','1','0.90','0.100','0.10','جمع الأجزاء العشرية يعطي وحدة كاملة.'],
+      ['ما ناتج 2.5 × 10؟','25','0.25','250','2.510','نقل العلامة العشرية منزلة واحدة عند الضرب في 10.'],
+      ['ما قيمة تعبير: 3 × (4 + 2)؟','18','14','10','24','ننفذ الأقواس أولًا ثم الضرب.'],
+      ['ما القوة 2³؟','8','6','9','12','2 × 2 × 2 = 8.'],
+      ['ما القاسم المشترك الأكبر لـ 12 و18؟','6','3','2','36','القاسم المشترك الأكبر للعددين هو 6.'],
+      ['ما المضاعف المشترك الأصغر لـ 4 و6؟','12','24','10','18','أول مضاعف مشترك للعددين هو 12.'],
+      ['ما المتوسط الحسابي للأعداد 4، 6، 8؟','6','5','8','18','المجموع 18 مقسومًا على 3 يساوي 6.'],
+      ['ما نوع الزاويتين 30° و60°؟','متتامتان','متكاملتان','متقابلتان بالرأس','متجاورتان','مجموعهما يساوي 90 درجة.'],
+      ['ما مساحة مثلث قائم طول قاعدته 8 سم وارتفاعه 5 سم؟','20 سم²','40 سم²','13 سم²','26 سم²','مساحة المثلث = نصف × القاعدة × الارتفاع.'],
+      ['ما حجم منشور رباعي أبعاده 4 × 3 × 2؟','24 وحدة مكعبة','9','12','24 سم','الحجم = الطول × العرض × الارتفاع.'],
+      ['حوّل 2 كيلومتر إلى متر.','2000 متر','200 متر','20 متر','20000 متر','الكيلومتر الواحد يساوي 1000 متر.'],
+      ['ما احتمال ظهور 5 عند رمي مكعب منتظم؟','1/6','1/5','5/6','1','المكعب له ستة نواتج متساوية الاحتمال.'],
+      ['اكمل النمط: 2، 6، 18، ___','54','36','24','48','القاعدة ضرب كل حد في 3.'],
+      ['ما ميل خط يصل النقاط (1,2) و(3,6)؟','2','1','4','3','التغير الرأسي 4 مقسومًا على التغير الأفقي 2 يساوي 2.'],
+      ['ما حل المعادلة س + 7 = 15؟','8','22','9','6','نطرح 7 من الطرفين.'],
+      ['ما النسبة بين 12 تفاحة و16 تفاحة في أبسط صورة؟','3:4','12:16','6:10','2:3','نقسم طرفي النسبة على 4.'],
+      ['ما الوسيط للأعداد 3، 5، 8، 10، 12؟','8','5','10','7','الوسيط هو القيمة الوسطى بعد ترتيب الأعداد.'],
+      ['ما زاويتان متكاملتان؟','مجموعهما 180°','مجموعهما 90°','مجموعهما 360°','متساويتان 45°','الزاويتان المتكاملتان مجموعهما 180 درجة.']
+    ];
+
+    const grade9MathBank = [
+      ['رتب تصاعديًا: -5، 2، -1','-5، -1، 2','2، -1، -5','-1، -5، 2','-5، -1، 2','الأعداد السالبة الأصغر تسبق الأعداد الموجبة.'],
+      ['ما الجذر التربيعي لـ 49؟','7','6','9','12','7 × 7 = 49.'],
+      ['بسط العبارة: 2³ × 2²','2⁵','2⁶','4⁵','2¹','نجمع الأسس عند ضرب أسس متشابهة.'],
+      ['ما الصيغة العلمية للعدد 4500؟','4.5 × 10³','45 × 10²','0.45 × 10⁴','450 × 10','العلامة العشرية بعد رقم واحد بين 1 و10.'],
+      ['ما ناتج -8 + 3؟','-5','11','5','-11','الفرق بين القيمتين مع اتجاه العدد الأكبر هو سالب.'],
+      ['حل المعادلة: 3س - 6 = 12','س = 6','س = 2','س = 18','س = 9','نضيف 6 ثم نقسم على 3.'],
+      ['حل المعادلة: س² = 25','س = ±5','س = 5 فقط','س = -5 فقط','س = 12.5','للعدد الموجب جذران تربيعيان متقابلان.'],
+      ['حل نظامًا: س + ص = 7، س - ص = 1','س = 4، ص = 3','س = 3، ص = 4','س = 6، ص = 1','س = 5، ص = 2','الحل بالتعويض أو الحذف يحقق المعادلتين.'],
+      ['حل المتباينة: 2س + 1 > 7','س > 3','س < 3','س > 4','س ≥ 3','نطرح 1 ثم نقسم على 2.'],
+      ['ما ميل المستقيم ي = 4س - 2؟','4','-2','2','-4','الميل هو معامل س.'],
+      ['ما معادلة مستقيم ميله 3 ويمر بـ (0,2)؟','ص = 3س + 2','ص = 2س + 3','ص = 3س - 2','ص = س + 2','صيغة الميل والمقطع هي ص = م س + ب.'],
+['ما الجذر التربيعي التقريبي لـ 18؟','4.24','3.2','5.1','4.5','الجذر التربيعي لـ 18 قريب من 4.24.'],
+      ['حل متباينة مركبة: -2 < س < 3','كل س بين -2 و3','س < -2 فقط','س > 3 فقط','س ≤ -2','المتباينة تعني أن س أكبر من -2 وأصغر من 3.'],
+      ['ما قيمتا ميل مستقيمين متعامدين؟','مضروبهما -1','مجموعهما صفر','متساويان','نسبتهما 1','المستقيمان المتعامدان ميلهما متناظران ومضروب الميلين -1.'],
+      ['ما ناتج تحليل س² - 9؟','(س - 3)(س + 3)','(س - 9)(س + 1)','(س - 3)²','س(س - 9)','العبارة فرق مربعين.'],
+      ['كم زاوية داخلية في مثلث منتظم؟','60°','90°','180°','120°','مجموع زوايا المثلث 180 والمثلث المتساوي الأضلاع متساوي الزوايا.'],
+      ['ما مساحة دائرة نصف قطرها 7 سم؟','49π سم²','14π سم²','21π سم²','7π سم²','مساحة الدائرة = π نق².'],
+      ['ما نظرية فيثاغورس؟','ل² = ض² + ض²','ل = ض × ض','ل² = ض١ - ض٢','ل = ض١ + ض٢','مربع الوتر يساوي مجموع مربعي الضلعين القائمين.'],
+      ['جيب الزاوية الحادة يساوي','المقابل ÷ الوتر','المجاور ÷ الوتر','المقابل ÷ المجاور','الوتر ÷ المقابل','جيب الزاوية الحادة هو النسبة بين الضلع المقابل والوتر.'],
+      ['ما مسافة النقطة (1,2) إلى (4,6)؟','5','7','4','25','نطبق نظرية فيثاغورس على فرق الإحداثيين.'],
+      ['ما تحول الشكل بتغيير مكانه دون تدويره؟','انسحاب','انعكاس','دوران','تمدد','الانسحاب ينقل جميع نقاط الشكل باتجاه واحد دون تغيير حجمه.'],
+      ['ما المتوسط الحسابي للأعداد 2، 4، 8، 10؟','6','4','8','12','المجموع 24 مقسوم على 4 يساوي 6.'],
+      ['ما احتمال ظهور عدد زوجي عند رمي مكعب؟','1/2','1/3','1/6','2/6','النواتج الزوجية هي 2 و4 و6 من أصل ستة نواتج.'],
+      ['ما حجم أسطوانة نصف قطرها 3 وارتفاعها 5؟','45π','15π','30π','75π','الحجم = π نق² ع.'],
+      ['بسط العبارة الجذرية √12','2√3','3√2','4√3','6√2','نحلل 12 إلى 4 × 3 ونخرج الجذر.']
+    ];
+
+    const science6Bank = [
+      ['ما التراكيب الأساسية في الخلية؟','النواة والسيتوبلازم والغشاء والجدار عند النبات','الدم والهواء والعظام','البذور والتربة فقط','القلب والرئتان فقط','تتكون الخلايا من تراكيب لها وظائف محددة.'],
+      ['ما وظيفة البلاستيدة الخضراء؟','البناء الضوئي','الهضم','التنفس الخارجي','التخزين العظمي','البلاستيدة الخضراء تحتوي الكلوروفيل وتصنع الغذاء ضوئيًا.'],
+      ['ما الفرق الأساسي بين الخلية الحيوانية والنباتية؟','النباتية لها جدار خلوية وبلاستيدات','الحيوانية لها جدار صلب','لا فرق','النباتية بلا غشاء','الجدار والبلاستيدات من خصائص الخلية النباتية.'],
+      ['ما دور المنتج في السلسلة الغذائية؟','يصنع الغذاء','يأكل المنتجين','يحطم بقايا المواد','يفترس المستهلك','المنتج ذاتي التغذية ويبدأ تدفق الطاقة.'],
+      ['ما نوع التفاعل بين الحية والفأر؟','افتراس','تعاون فقط','تلقيح','تعادل','الحية مفترس ويعد الفأر فريسة.'],
+      ['ما الوحدة الأساسية في الكائنات الحية؟','الخلية','الذرة','الخلية الخضراء','الجزيء','الخلية هي الوحدة الأساسية لبنية الكائنات الحية.'],
+      ['ما الجهاز المسؤول عن النقل في الجسم؟','الدوري','الهضمي','العصبي','الهيكلي','الجهاز الدوري ينقل الدم والمواد في الجسم.'],
+      ['ما دور الجذر في النبات؟','امتصاص الماء والثبات','صناعة الغذاء فقط','تنفس الجهاز','التكاثر فقط','الجذر يمتص الماء والمعادن ويثبت النبات.'],
+      ['أي من هذه دورات حياة البرمائيات؟','بيضة إلى يرقة إلى بالغ','زهرة إلى بذرة','بذرة إلى فاكهة','بيضة إلى نبتة مباشرة','البرمائيات تمر بتغيرات واضحة في أطوار حياتها.'],
+      ['أي مخلوقات ذاتية التغذية؟','النبات الأخضر','الأسد','الفطر المتحلل','الحشرة المفترسة','النبات الأخضر ينتج غذاءه بالضوء.'],
+      ['ما العامل الذي يحافظ على اتزان النظام البيئي؟','تنوع المخلوقات وتوافر الموارد','تلوث البيئة','إزالة النباتات','انقراض الأنواع','التنوع وتوازن الموارد يدعمان الاستدامة.'],
+      ['ما نتيجة إزالة المنتج من نظام بيئي؟','يتأثر انتقال الطاقة واستقرار النظام','لا يتغير شيء','يزيد الضوء','ينتقل المنتج فقط','المنتج أساس الحصول على الطاقة.'],
+      ['أي عملية تحول الماء السائل إلى بخار؟','التبخر','التكاثف','التجميد','الترسيب','التبخر يتطلب اكتساب الطاقة.'],
+      ['ما الذي يسبب تعكر مكونات محلول؟','وجود مواد صلبة غير ذائبة','كل المحاليل متعكرة','الماء النقي','الهواء فقط','المخلوط غير المتجانس يظهر فيه مكونات ظاهرة.'],
+      ['كيف نفصل الرمل عن الماء؟','الترشيح','التقطير','التسخين الشديد','التذويب','الترشيح يفصل الحبيبات الصلبة عن السائل.'],
+      ['ما القوة التي تسحب الأجسام إلى الأرض؟','الجاذبية','الاحتكاك','المغناطيسية','الكهرباء','قوة الجاذبية تسحب الأجسام نحو الأرض.'],
+      ['ما القانون الذي يصف القصور الذاتي؟','قانون نيوتن الأول','قانون نيوتن الثاني','قانون أوم','قانون حفظ الكتلة','الجسم يبقى بحالته الحركية ما لم تؤثر عليه قوة غير متزنة.'],
+      ['ما الآلة البسيطة الرافعة؟','ذراع يدور حول نقطة ارتكاز','دائرة تدور على محور','سطح مائل فقط','بكرة ثابتة لا يمكنها النقل','الرافعة تملك ذراعًا ونقطة ارتكاز.'],
+      ['ماذا يحدث لطاقة الوضع عند سقوط جسم؟','تتحول إلى طاقة حركية','تختفي تماما','تتحول إلى كتلة','توقف الحركة','تتحول طاقة وضع الجاذبية أثناء السقوط.'],
+      ['ما الفرق بين الصوت والضوء؟','الصوت يحتاج وسطًا والضوء ينتقل في الفراغ','كلاهما يحتاج وسطًا صلبًا','الضوء يحتاج وسطًا سائلًا','الصوت لا ينعكس','الصوت موجة ميكانيكية والضوء كهرومغناطيسي.'],
+      ['ما علاقة القوة والاحتكاك بالحركة؟','الاحتكاك يقاوم الحركة','الاحتكاك يزيدها دائما','الاحتكاك يلغي الجاذبية','الاحتكاك لا يؤثر','قوة الاحتكاك تعمل عكس اتجاه الحركة النسبية.'],
+      ['ما سبب الفصول الأربعة؟','ميل محور الأرض ودورها حول الشمس','قرب القمر فقط','دوران الشمس حول الأرض','التباعد بين النجوم','ميل محور الأرض يغير شدة السطوع الموسمي.'],
+      ['ما سبب المد والجزر؟','تأثير جاذبية القمر والشمس','رياح الغلاف الجوي فقط','براكين المحيط','دوران الأرض فقط','الجاذبية القمرية تلعب الدور الأكبر في المد والجزر.'],
+      ['ما الوحدة الأساسية لقياس درجة الحرارة؟','درجة الحرارة بمقياس علمي','المتر','الكيلوغرام','اللتر','تستخدم درجات سلسيوس أو الكلفن علميًا.'],
+      ['ما دور إعادة التدوير؟','تقليل النفايات وحفظ الموارد','زيادة التلوث','إتلاف البيئة','رفع استهلاك الطاقة','إعادة الاستخدام تقلل استنزاف الموارد.']
+    ];
+
+    const science9Bank = [
+      ['ما الوحدة الأساسية في المخلوقات الحية؟','الخلية','العضو','الأنسجة','النواة','الخلية هي وحدة البناء والوظيفة الأساسية.'],
+      ['ما الفرق بين الانقسام المتساوي والمنصف؟','المتساوي يحافظ على العدد والمنصف يخفضه','كلاهما يضاعف العدد','المتساوي يحدث في الأمصال','لا فرق','الناتج في الانقسام المنصف يحتوي نصف عدد كروموسومات الخلية الأم.'],
+      ['ما قانون مندل الأول؟','ينفصل زوجان للصفة أثناء تكون الأمشاج','تتحد الصفات دائما','تتوارث البيئة فقط','تختفي الصفات المتنحية','ينفصل الأليلان ويدخل أحدهما كل مشيج.'],
+      ['ما وظيفة الجين؟','تحمل تعليمات صنع البروتين','تخزين الماء فقط','نقل الأكسجين خارج الخلية','حماية النواة','الجين جزء من DNA ويحمل تعليمات وراثية.'],
+      ['ما ذرة العنصر؟','نواة محاطة بإلكترونات','خلية حية','جزيء ماء','مادة سائلة','الذرة أصغر وحدة تحافظ على خواص العنصر.'],
+      ['ما النظير؟','ذرات عنصر لها نفس العدد الذري وعدد كتلي مختلف','عناصر ذات أوزان متساوية','مركبات متشابهة','جزيئات متعادلة','تختلف النظائر في عدد النيوترونات.'],
+      ['ما الفرق بين المركب والمخلوط؟','المركب برابط كيميائي والمخلوط لا','المركب دائمًا غاز','المخلوط يثبت بكتلة واحدة','لا فرق','المركب له تركيب ثابت من روابط كيميائية.'],
+      ['ما المحلول؟','مخلوط متجانس من مذيب ومذاب','مادة صلبة نقية','غاز لاختلاط الأوساط','مركب لا يذوب','المذاب ينقسم ويختلط بصورة متجانسة في المذيب.'],
+      ['ما الوحدة السلبية للذائبية؟','درجة الحرارة وتركيب المذاب والمذيب','اللون فقط','الشكل الخارجي','الكتلة لا تؤثر','تؤثر الذائبية في عدة عوامل من بينها الحرارة.'],
+      ['ما الفرق بين الفلز واللافلز؟','الفلز موصل واللافلز غالبًا عازل','الفلز غاز دائمًا','اللافلز له كثافة عالية','لا فرق','توجد اختلافات دورية في التوصيل واللمعان.'],
+      ['ما الفرق بين الحمض والقاعدة؟','الرقم الهيدروجيني وتركيز الأيونات','الحمض عديم الرائحة','القاعدة صلبة فقط','كلاهما متعادل','الحمض pH أقل من 7 والقاعدة أعلى من 7 عادة.'],
+      ['ما الرابطة الأيونية؟','انتقال إلكترونات وتكوين أيونات متجاذبة','تقاسم إلكترونات فقط','رابطة هيدروجينية','رابطة مغناطيسية','تكوين الرابطة الأيونية ينتج عن التجاذب بين أيونات.'],
+      ['ما معادلة حفظ الكتلة؟','كتلة المتفاعلات تساوي كتلة النواتج','كتلة المتفاعلات تختفي','كتلة النواتج تنقص دائما','الكتلة تتغير بالحرارة','المادة لا تفنى ولا تستحدث في التفاعل الكيميائي.'],
+      ['ما القانون الأول لنيوتن؟','يبقى الجسم بحالته ما لم تؤثر قوة محصلة','القوة تساوي الكتلة','لكل قوة رد فعل','التسارع ثابت للصفر','القانون يصف القصور الذاتي.'],
+      ['كيف نحسب الزخم؟','الكتلة × السرعة','الكتلة ÷ السرعة','الطول × الزمن','الكتلة + السرعة','العلاقة الرياضية للزخم هي كتلة في سرعة.'],
+      ['ما القانون الثاني لنيوتن؟','القوة المحصلة = كتلة × تسارع','القوة = السرعة','التسارع = كتلة × زمن','الزخم = قوة / كتلة','العلاقة تربط القوة المحصلة بالتسارع.'],
+      ['ما قانون أوم؟','التيار = الجهد ÷ المقاومة','الجهد = المقاومة','التيار = المقاومة × الكتلة','الطاقة = التيار ÷ الجهد','قانون أوم يربط التيار والجهد والمقاومة.'],
+      ['ما الفرق بين الربطين التوالي والتوازي؟','التسلسل مقابل تفرع الفروع','لا فرق في الدائرة','التوازي لا تيار','التوالي مقاومة صفر','في التوالي يتبع التيار مسارًا واحدًا وفي التوازي تتفرع المسارات.'],
+      ['ما انتقال الحرارة بالتوصيل؟','عبر تلامس مباشر','عبر فراغ كهرومغناطيسي','عبر دوران السائل','عبر انفجار نواة','التوصيل يحدث عند تلامس الأجسام بدرجات حرارة مختلفة.'],
+      ['ما قانون حفظ الطاقة؟','الطاقة لا تفنى ولا تستحدث بل تتحول','الطاقة تختفي عند الاحتكاك','الطاقة تزيد بلا حدود','الطاقة تعود إلى كتلة فقط','الطاقة تنتقل بين الأجسام والصور دون فقد كامل.'],
+      ['ما خصائص الموجة الصوتية؟','طولية طولها وترددها وسعتها','موجة ضوئية فقط','لا تحتاج مصدرًا','تنتقل في الفراغ دائمًا','الصوت موجة طولية وتنتقل عبر الأوساط المادية.'],
+      ['ما دور الصهارة في تكوين الصفائح؟','تساعد حركة الصفائح والقشرة','تجمد الأرض كاملة','تزيد الضوء فقط','تحول الهواء إلى ماء','الصهارة تؤثر في حركة الصفيحة وتشكل حدودها.'],
+      ['ما دورة الكربون؟','انتقال الكربون بين أغلفة الأرض','دورة الماء فقط','دورة الصخور حصراً','دورة الطقس','الكربون ينتقل في الهواء والحوامل الحيوية والماء والتربة.'],
+      ['ما النسبة المئوية لغاز الثنائي أكسيد الكربون في الهواء؟','نسبة ضئيلة ولكن تأثيرها المناخي مهم','أغلب الغلاف','لا يوجد','نصف الهواء','غاز الاحتباس يؤثر رغم نسبته الصغيرة.'],
+      ['ما أهمية دورة الصخور؟','توضح تغير الصخور من نوع إلى آخر','تخزن الماء فقط','تثبت القمر','تنتج الأكسجين فقط','الصخور النارية والرسوبية والمتحولة تتحول بعمليات جيولوجية.']
+    ];
+
+    function getGradeNumber() {
+      if (state.grade.includes('الثالث المتوسط') || state.grade.includes('الثاني المتوسط') || state.grade.includes('الأول المتوسط')) return 9;
+      if (state.grade.includes('السادس الابتدائي') || state.grade.includes('الخامس الابتدائي') || state.grade.includes('الرابع الابتدائي')) return 6;
+      if (state.grade.includes('الثالث الابتدائي') || state.grade.includes('الثاني الابتدائي') || state.grade.includes('الأول الابتدائي')) return 3;
+      return 3;
+    }
+
+    function getAdaptiveLevelLabel() {
+      const levelMap = {
+        'الأول الابتدائي': 'مستوى تأسيسي للمستوى الأول',
+        'الثاني الابتدائي': 'مستوى تأسيسي للمستوى الثاني',
+        'الثالث الابتدائي': 'مستوى تثبيت ونقل للمستوى الثالث',
+        'الرابع الابتدائي': 'مستوى تمهيدي للصف الرابع',
+        'الخامس الابتدائي': 'مستوى نمو للصف الخامس',
+        'السادس الابتدائي': 'مستوى إتقان للصف السادس',
+        'الأول المتوسط': 'مستوى تمهيدي للصف الأول المتوسط',
+        'الثاني المتوسط': 'مستوى نمو للصف الثاني المتوسط',
+        'الثالث المتوسط': 'مستوى إتقان للصف الثالث المتوسط'
+      };
+      return levelMap[state.grade] || 'مستوى ملائم للصف';
+    }
+
+    function buildStageBank(baseBank) {
+      const stageNames = {
+        'تشخيص': 'التشخيص',
+        'تدخل وعلاج': 'التدخل والعلاج',
+        'اختبار شامل': 'الاختبار الشامل'
+      };
+      const stageName = stageNames[state.stage] || 'التشخيص';
+      const stageBank = [];
+
+      function randomizeOptions(base) {
+        const options = [base[1], base[2], base[3], base[4]].map((text, originalIndex) => ({ text, originalIndex }));
+        for (let i = options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [options[i], options[j]] = [options[j], options[i]];
+        }
+        const correctIndex = options.findIndex(option => option.originalIndex === 0);
+        return [base[0], options[0].text, options[1].text, options[2].text, options[3].text, base[5], correctIndex];
+      }
+
+      for (let index = 0; index < 25; index++) {
+        const stageOffset = stageName === 'التدخل والعلاج' ? 8 : stageName === 'الاختبار الشامل' ? 16 : 0;
+        const baseIndex = (index + stageOffset) % baseBank.length;
+        const base = baseBank[baseIndex];
+        const setNumber = index < baseBank.length ? 1 : 2;
+        const setLabel = setNumber === 1 ? 'المجموعة الأساسية' : 'المجموعة التكميلية';
+        const questionNumber = (index % baseBank.length) + 1;
+        const randomized = randomizeOptions(base);
+        randomized[0] = `${stageName} ${questionNumber} - ${setLabel} - ${getAdaptiveLevelLabel()}: ${base[0]}`;
+        stageBank.push(randomized);
+      }
+
+      const matchingManaged = (state.manageQuestions || []).filter(q =>
+        q.stage === stageName && q.subject === state.subject && (!q.grade || q.grade === state.grade)
+      );
+      matchingManaged.slice(0, 25).forEach(q => {
+        const options = q.options.map((text, originalIndex) => ({ text, originalIndex }));
+        for (let i = options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [options[i], options[j]] = [options[j], options[i]];
+        }
+        const correctIndex = options.findIndex(option => option.originalIndex === q.correct);
+        stageBank.push([`${stageName} - سؤال المعلمة: ${q.question}`, options[0].text, options[1].text, options[2].text, options[3].text, q.explanation, correctIndex]);
+      });
+
+      return stageBank.slice(0, 25);
+    }
+
+    function getBank() {
+      const grade = getGradeNumber();
+      let baseBank;
+      if (state.subject === 'رياضيات') {
+        if (grade === 9) baseBank = grade9MathBank;
+        else if (grade === 6) baseBank = grade6MathBank;
+        else baseBank = mathGrade3;
+      } else {
+        if (grade === 9) baseBank = science9Bank;
+        else if (grade === 6) baseBank = science6Bank;
+        else baseBank = scienceBank;
+      }
+      return buildStageBank(baseBank);
+    }
 
     function startQuiz(event) {
       event.preventDefault();
+      const primaryScience = state.subject === 'علوم' && ['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي'].includes(state.grade);
+      if (primaryScience) {
+        const notice = document.getElementById('scienceNotice');
+        if (notice) notice.classList.add('show');
+        toast('لا توجد اختبارات علوم للصفوف الابتدائية الثلاثة الأولى');
+        return;
+      }
       state.name = document.getElementById('studentName').value.trim();
       state.stage = 'تشخيص'; state.index = 0; state.answers = [];
       renderQuiz();
@@ -362,7 +648,7 @@
       if (document.querySelector('.answer.correct, .answer.wrong')) return;
       const item = getBank()[state.index];
       const buttons = [...document.querySelectorAll('.answer')];
-      const correctIndex = 0;
+      const correctIndex = item[6] ?? 0;
       const correct = index === correctIndex;
       if (correct) buttons[index].classList.add('correct');
       else { buttons[index].classList.add('wrong'); buttons[correctIndex].classList.add('correct'); }
@@ -390,27 +676,24 @@
 
     function renderRemediation() {
       const bank = getBank();
-      const incorrectIndexes = state.answers.map((ok, i) => ok ? -1 : i).filter(i => i >= 0);
-      if (incorrectIndexes.length === 0) { renderFinalQuiz(); return; }
-      const targetIndex = incorrectIndexes[state.remediationIndex % incorrectIndexes.length];
-      const item = bank[targetIndex];
+      const item = bank[state.remediationIndex];
+      if (!item) { renderFinalQuiz(); return; }
       app.innerHTML = header(false, false) + `
         <main class="shell quiz-layout">
-          <div class="quiz-top"><strong>التدخل والعلاج</strong><span>${state.remediationIndex + 1} من ${Math.max(1, incorrectIndexes.length)}</span></div>
+          <div class="quiz-top"><strong>التدخل والعلاج</strong><span>${state.remediationIndex + 1} من 25</span></div>
+          <div class="progress-track"><div class="progress-bar" style="width:${(state.remediationIndex / 25) * 100}%"></div></div>
           <section class="card quiz-card">
             <h2>${item[0]}</h2>
             <div class="feedback"><strong>الشرح المبسط:</strong><br>${item[5]}</div>
-            <p><strong>مثال تطبيقي:</strong> عند اختيار الإجابة الصحيحة وهي “${item[1]}”، تحقق من خطوات الحل قبل الانتقال.</p>
-            <button class="primary-btn" onclick="remediateNext()">إعادة سؤال المهارة</button>
+            <p><strong>مثال تطبيقي:</strong> الإجابة الصحيحة هي “${item[1]}”. راجع خطوات الحل ونفذ مثالًا مشابهًا قبل الانتقال.</p>
+            <button class="primary-btn" onclick="remediateNext()">${state.remediationIndex === 24 ? 'انتقل للاختبار الشامل' : 'إعادة سؤال المهارة'}</button>
           </section>
         </main>`;
     }
 
     function remediateNext() {
-      const bank = getBank();
-      const incorrectIndexes = state.answers.map((ok, i) => ok ? -1 : i).filter(i => i >= 0);
       state.remediationIndex++;
-      if (state.remediationIndex >= Math.min(3, incorrectIndexes.length)) renderFinalQuiz(); else renderRemediation();
+      if (state.remediationIndex >= 25) renderFinalQuiz(); else renderRemediation();
     }
 
     function renderFinalQuiz() {
@@ -420,11 +703,11 @@
 
     function renderFinalQuestion() {
       const bank = getBank();
-      const item = bank[state.index % 10];
+      const item = bank[state.index];
       app.innerHTML = header(false, false) + `
         <main class="shell quiz-layout">
-          <div class="quiz-top"><strong>الاختبار الشامل</strong><span>${state.index + 1} من 10</span></div>
-          <div class="progress-track"><div class="progress-bar" style="width:${state.index * 10}%"></div></div>
+          <div class="quiz-top"><strong>الاختبار الشامل</strong><span>${state.index + 1} من 25</span></div>
+          <div class="progress-track"><div class="progress-bar" style="width:${state.index * 4}%"></div></div>
           <section class="card quiz-card">
             <h2>${item[0]}</h2>
             <div class="answers">${[item[1],item[2],item[3],item[4]].map((a,i) => `<button class="answer" onclick="answerFinal(${i})">${['أ','ب','ج','د'][i]}. ${a}</button>`).join('')}</div>
@@ -435,21 +718,36 @@
 
     function answerFinal(index) {
       if (document.querySelector('.answer.correct, .answer.wrong')) return;
-      const item = getBank()[state.index % 10];
+      const item = getBank()[state.index];
       const buttons = [...document.querySelectorAll('.answer')];
-      const correct = index === 0;
-      if (correct) buttons[index].classList.add('correct'); else { buttons[index].classList.add('wrong'); buttons[0].classList.add('correct'); }
+      const correctIndex = item[6] ?? 0;
+      const correct = index === correctIndex;
+      if (correct) buttons[index].classList.add('correct'); else { buttons[index].classList.add('wrong'); buttons[correctIndex].classList.add('correct'); }
       state.finalCorrect = (state.finalCorrect || 0) + (correct ? 1 : 0);
-      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + item[1]}</strong><br>${item[5]}</div>
-        <button class="primary-btn" style="margin-top:14px" onclick="nextFinal()">${state.index === 9 ? 'عرض تقرير الأثر' : 'السؤال التالي'}</button>`;
+      const correctAnswer = item[1 + correctIndex];
+      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + correctAnswer}</strong><br>${item[5]}</div>
+        <button class="primary-btn" style="margin-top:14px" onclick="nextFinal()">${state.index === 24 ? 'عرض تقرير الأثر' : 'السؤال التالي'}</button>`;
     }
 
-    function nextFinal() { state.index++; if (state.index >= 10) renderReport(); else renderFinalQuestion(); }
+    function nextFinal() { state.index++; if (state.index >= 25) renderReport(); else renderFinalQuestion(); }
 
     function renderReport() {
       const before = state.answers.filter(Boolean).length * 4;
-      const after = ((state.finalCorrect || 0) / 10 * 100);
+      const after = ((state.finalCorrect || 0) / 25 * 100);
       const improvement = Math.max(0, Math.round(after - before));
+      if (supabaseClient) {
+        supabaseClient.from('student_attempts').insert({
+          student_name: state.name,
+          subject: state.subject,
+          grade: state.grade,
+          diagnosis_score: before,
+          final_score: after,
+          improvement,
+          stage: 'مكتمل',
+          answers: state.answers,
+          report: { diagnosisScore: before, finalScore: after, improvement }
+        }).then(({ error }) => { if (error) toast(error.message); });
+      }
       app.innerHTML = header(false, false) + `
         <main class="shell">
           <div class="card" style="padding:24px">
@@ -485,7 +783,7 @@
     function goTeacherLogin() {
       app.innerHTML = header(false, false) + `
         <main class="auth-layout">
-          <aside class="sidebar"><button class="sidebar-link" onclick="goHome()">← &nbsp; الصفحة الرئيسية</button></aside>
+          <aside class="sidebar"><button class="sidebar-link" onclick="goHome()"><span>الصفحة الرئيسية</span><span class="home-arrow" aria-hidden="true">→</span></button></aside>
           <div class="auth-main"><form class="card auth-card" onsubmit="teacherLogin(event)">
             <h2 class="card-title">دخول المعلمات</h2>
             <div class="field"><label>البريد الإلكتروني <span class="required">*</span></label><input id="email" class="input" type="email" required placeholder="name@school.edu.sa"></div>
@@ -496,9 +794,16 @@
         </main>`;
     }
 
-    function teacherLogin(event) {
+    async function teacherLogin(event) {
       event.preventDefault();
-      if (!document.getElementById('email').checkValidity() || !document.getElementById('password').checkValidity()) return;
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
+      if (!emailInput.checkValidity() || !passwordInput.checkValidity()) return;
+      if (supabaseClient) {
+        const { error } = await supabaseClient.auth.signInWithPassword({ email: emailInput.value.trim(), password: passwordInput.value });
+        if (error) { toast(error.message || 'فشل تسجيل الدخول'); return; }
+        toast('تم تسجيل الدخول بنجاح');
+      }
       renderDashboard();
     }
 
@@ -532,18 +837,232 @@
         </tbody></table></div></section>`;
     }
 
-    function analyticsPanel() { return `<section id="analyticsPanel" class="panel"><h2>تحليلات المدرسة</h2><div class="stats"><div class="stat"><span>التحسن العام</span><strong>31%</strong></div><div class="stat"><span>المهارة الأعلى خطأ</span><strong>الكسور</strong></div><div class="stat"><span>المهارة الأقوى</span><strong>الجمع والطرح</strong></div><div class="stat"><span>نسبة الإتقان</span><strong>76%</strong></div></div><div class="chart card" style="height:300px"><strong>التقدم حسب الصف</strong><div class="bars">${[68,74,82,79].map((v,i)=>`<div class="bar-group"><div class="bar after" style="height:${v}%"></div></div>`).join('')}</div></div></section>`; }
+    function analyticsPanel() { return `<section id="analyticsPanel" class="panel"><h2>تحليلات المدرسة</h2><div class="stats"><div class="stat"><span>التحسن العام</span><strong>31%</strong></div><div class="stat"><span>المهارة الأعلى خطأ</span><strong>الكسور</strong></div><div class="stat"><span>المهارة الأقوى</span><strong>الجمع والطرح</strong></div><div class="stat"><span>نسبة الإتقان</span><strong>76%</strong></div></div><div class="chart card" style="height:300px"><strong>التقدم حسب الصف</strong><div class="bars">${[68,74,82,79,84,77,71,69,73].map(v=>`<div class="bar-group"><div class="bar after" style="height:${v}%"></div></div>`).join('')}</div><div class="grade-axis">${['الأول ابتدائي','الثاني ابتدائي','الثالث ابتدائي','الرابع ابتدائي','الخامس ابتدائي','السادس ابتدائي','الأول متوسط','الثاني متوسط','الثالث متوسط'].map(g=>`<span title="${g}">${g}</span>`).join('')}</div></div></section>`; }
 
-    function bankPanel() {
-      return `<section id="bankPanel" class="panel"><h2>بنك الأسئلة</h2><div class="card" style="padding:16px"><div class="form-grid"><div class="field"><label>المادة</label><select class="input"><option>الرياضيات</option><option>العلوم</option></select></div><div class="field"><label>المرحلة</label><select class="input"><option>التشخيص</option><option>التدخل والعلاج</option><option>الاختبار الشامل</option></select></div></div><label class="field">نص السؤال<textarea class="input" placeholder="اكتب السؤال أو استخدم الذكاء الاصطناعي لإنشاء سؤال"></textarea></label><button class="primary-btn" onclick="toast('تمت إضافة السؤال إلى البنك')">إضافة سؤال</button></div></section>`;
+    function ensureManagedQuestionBank() {
+      if (state.bankGenerated) return;
+      state.manageQuestions = [];
+      state.bankGenerated = true;
+      const sources = [
+        { subject: 'رياضيات', grade: 'الثالث الابتدائي', base: (typeof mathGrade3 !== 'undefined' ? mathGrade3 : []) },
+        { subject: 'رياضيات', grade: 'السادس الابتدائي', base: (typeof grade6MathBank !== 'undefined' ? grade6MathBank : []) },
+        { subject: 'رياضيات', grade: 'الثالث المتوسط', base: (typeof grade9MathBank !== 'undefined' ? grade9MathBank : []) },
+        { subject: 'علوم', grade: 'السادس الابتدائي', base: (typeof science6Bank !== 'undefined' ? science6Bank : []) },
+        { subject: 'علوم', grade: 'الثالث المتوسط', base: (typeof science9Bank !== 'undefined' ? science9Bank : []) }
+      ];
+      const stages = ['التشخيص','التدخل والعلاج','الاختبار الشامل'];
+      stages.forEach((stage, stageIndex) => {
+        ['رياضيات','علوم'].forEach(subject => {
+          const subjectSources = sources.filter(source => source.subject === subject);
+          for (let index = 0; index < 25; index++) {
+          const source = subjectSources[(index + stageIndex) % subjectSources.length];
+          const base = source.base[(index + stageIndex * 8) % source.base.length];
+          if (!base) continue;
+          state.manageQuestions.push({
+            id: state.manageQuestions.length + 1,
+            subject: source.subject,
+            grade: source.grade,
+            stage,
+            skill: base[0].includes('كس') ? 'الكسور والعمليات عليها' : (source.subject === 'علوم' ? 'المفاهيم والظواهر العلمية' : 'المهارات الرياضية'),
+            question: `${stage} ${index + 1}: ${base[0]}`,
+            options: [base[1],base[2],base[3],base[4]],
+            correct: 0,
+            explanation: base[5]
+          });
+          }
+        });
+      });
     }
 
-    function remediationPanel() { return `<section id="remediationPanel" class="panel"><h2>التدخل والشرح</h2><div class="card" style="padding:16px"><div class="form-grid"><div class="field"><label>المادة</label><select class="input"><option>الرياضيات</option><option>العلوم</option></select></div><div class="field"><label>المهارة</label><select class="input"><option>الكسور</option><option>القوى والطاقة</option><option>حل المعادلات</option></select></div></div><div class="field"><label>الشرح الذي يظهر للطالب</label><textarea class="input">اشرح المهارة بخطوات واضحة، ثم قدّم مثالا تطبيقيا وتحقق من فهم الخطوات.</textarea></div><button class="primary-btn" onclick="toast('تم حفظ التدخل والشرح')">حفظ التعديل</button></div></section>`; }
+    function bankPanel() {
+      ensureManagedQuestionBank();
+      const rows = state.manageQuestions.map(q => `<article class="manage-row" data-question-row data-subject="${q.subject}" data-skill="${q.skill}" data-stage="${q.stage}">
+        <div><strong>${q.question}</strong><div class="manage-meta">${q.subject} | ${q.grade} | ${q.stage} | الإجابة الصحيحة: ${q.options[q.correct]}</div></div>
+        <div class="manage-actions"><button class="action" onclick="openQuestionModal(${q.id})">تعديل</button><button class="action" onclick="deleteQuestion(${q.id})">حذف</button></div>
+      </article>`).join('');
+      return `<section id="bankPanel" class="panel"><h2>بنك الأسئلة</h2>
+        <div class="manager-toolbar"><span>أسئلة نواتج التعلم - 25 سؤالًا لكل مادة في كل مرحلة</span><button class="primary-btn add-btn" onclick="openQuestionModal()">إضافة سؤال</button></div>
+        <div class="filter-grid">
+          <div class="field"><label>البحث عن سؤال</label><input id="questionSearch" class="input" placeholder="اكتب كلمة من السؤال" oninput="filterQuestionRows()"></div>
+          <div class="field"><label>اختر المرحلة</label><select id="questionStageFilter" class="input" onchange="filterQuestionRows()"><option value="">جميع المراحل</option><option>التشخيص</option><option>التدخل والعلاج</option><option>الاختبار الشامل</option></select></div>
+          <div class="field"><label>المادة</label><select id="questionSubjectFilter" class="input" onchange="filterQuestionRows()"><option value="">جميع المواد</option><option>رياضيات</option><option>علوم</option></select></div>
+          <div class="field"><label>المهارة</label><select id="questionSkillFilter" class="input" onchange="filterQuestionRows()"><option value="">جميع المهارات</option><option>الكسور والعمليات عليها</option><option>المهارات الرياضية</option><option>المفاهيم والظواهر العلمية</option></select></div>
+        </div>
+        <div class="question-list">${rows}</div>
+      </section>`;
+    }
 
-    function supportAdminPanel() { return `<section id="supportPanel" class="panel"><h2>الدعم والمساندة</h2><div class="card" style="overflow:auto"><table><thead><tr><th>رقم الطلب</th><th>الاسم</th><th>النوع</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody><tr><td>4821</td><td>نورة علي</td><td>مشكلة</td><td>قيد المعالجة</td><td><button class="action" onclick="toast('تم الرد على الطلب')">رد</button> <button class="action" onclick="this.closest('tr').remove()">حذف</button></td></tr><tr><td>4820</td><td>فهد حسن</td><td>استفسار</td><td>تم الرد</td><td><button class="action" onclick="toast('تم فتح الطلب')">فتح</button> <button class="action" onclick="this.closest('tr').remove()">حذف</button></td></tr></tbody></table></div></section>`; }
+    function remediationPanel() {
+      const rows = state.manageRemediations.map(r => `<article class="manage-row">
+        <div><strong>${r.skill}</strong><div class="manage-meta">${r.subject} | ${r.grade}</div><p style="margin:8px 0 0">${r.explanation}</p></div>
+        <div class="manage-actions"><button class="action" onclick="openRemediationModal(${r.id})">تعديل</button><button class="action" onclick="deleteRemediation(${r.id})">حذف</button></div>
+      </article>`).join('');
+      return `<section id="remediationPanel" class="panel"><h2>التدخل والشرح</h2>
+        <div class="manager-toolbar"><span>شروحات التدخل مرتبطة بالمهارة والمادة والصف</span><button class="primary-btn add-btn" onclick="openRemediationModal()">إضافة شرح</button></div>
+        <div class="remediation-list">${rows}</div>
+      </section>`;
+    }
+
+    function closeModal() { document.getElementById('modalHost').innerHTML = ''; }
+
+    function openQuestionModal(questionId) {
+      const question = questionId ? state.manageQuestions.find(q => q.id === questionId) : null;
+      const gradeOptions = ['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'];
+      document.getElementById('modalHost').innerHTML = `<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-head"><h3>${question ? 'تعديل السؤال' : 'إضافة سؤال'}</h3><button class="close-modal" onclick="closeModal()" aria-label="إغلاق">×</button></div>
+        <form id="manageQuestionForm" onsubmit="saveQuestion(event,${question ? question.id : 'null'})">
+          <div class="form-grid">
+            <div class="field"><label>المادة</label><select id="manageQuestionSubject" class="input"><option ${question?.subject === 'علوم' ? 'selected' : ''}>علوم</option><option ${question?.subject !== 'علوم' ? 'selected' : ''}>رياضيات</option></select></div>
+            <div class="field"><label>الصف</label><select id="manageQuestionGrade" class="input">${gradeOptions.map(g => `<option ${question?.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+          </div>
+          <div class="field"><label>المرحلة</label><select id="manageQuestionStage" class="input"><option ${question?.stage === 'التشخيص' ? 'selected' : ''}>التشخيص</option><option ${question?.stage === 'التدخل والعلاج' ? 'selected' : ''}>التدخل والعلاج</option><option ${question?.stage === 'الاختبار الشامل' ? 'selected' : ''}>الاختبار الشامل</option></select></div>
+          <div class="field"><label>نص السؤال</label><textarea id="manageQuestionText" class="input" required>${question?.question || ''}</textarea></div>
+          <div class="option-grid">${[0,1,2,3].map(i => `<div class="field"><label>الاختيار ${['الأول','الثاني','الثالث','الرابع'][i]}</label><input id="manageOption${i}" class="input" required value="${question?.options[i] || ''}"></div>`).join('')}</div>
+          <div class="field"><label>الإجابة الصحيحة</label><div class="correct-picker">${[0,1,2,3].map(i => `<label><input type="radio" name="correctOption" value="${i}" ${question ? (question.correct === i ? 'checked' : '') : (i === 0 ? 'checked' : '')}> ${['أ','ب','ج','د'][i]}</label>`).join('')}</div></div>
+          <div class="field"><label>شرح الإجابة</label><textarea id="manageQuestionExplanation" class="input" required>${question?.explanation || ''}</textarea></div>
+          <button class="primary-btn" type="submit">حفظ السؤال</button>
+        </form>
+      </div></div>`;
+    }
+
+    async function saveQuestion(event, questionId) {
+      event.preventDefault();
+      const data = {
+        id: questionId || (Math.max(0, ...state.manageQuestions.map(q => q.id)) + 1),
+        subject: document.getElementById('manageQuestionSubject').value,
+        grade: document.getElementById('manageQuestionGrade').value,
+        stage: document.getElementById('manageQuestionStage').value,
+        question: document.getElementById('manageQuestionText').value.trim(),
+        options: [0,1,2,3].map(i => document.getElementById(`manageOption${i}`).value.trim()),
+        correct: Number(document.querySelector('input[name="correctOption"]:checked').value),
+        explanation: document.getElementById('manageQuestionExplanation').value.trim()
+      };
+      const index = state.manageQuestions.findIndex(q => q.id === questionId);
+      if (index >= 0) state.manageQuestions[index] = data; else state.manageQuestions.unshift(data);
+      if (supabaseClient) {
+        const row = { subject: data.subject, grade: data.grade, stage: data.stage, skill: data.skill || null, question: data.question, options: data.options, correct_option: data.correct, explanation: data.explanation };
+        const result = questionId
+          ? await supabaseClient.from('questions').update(row).eq('id', questionId)
+          : await supabaseClient.from('questions').insert(row);
+        if (result.error) toast(result.error.message);
+      }
+      closeModal(); renderDashboard();
+      setTimeout(() => openPanel('bank', document.querySelector('[data-panel="bank"]')), 0);
+      toast(questionId ? 'تم تعديل السؤال' : 'تمت إضافة السؤال إلى البنك');
+    }
+
+    function deleteQuestion(questionId) {
+      if (!confirm('هل تريد حذف هذا السؤال؟')) return;
+      if (supabaseClient) supabaseClient.from('questions').delete().eq('id', questionId);
+      state.manageQuestions = state.manageQuestions.filter(q => q.id !== questionId);
+      renderDashboard();
+      setTimeout(() => openPanel('bank', document.querySelector('[data-panel="bank"]')), 0);
+      toast('تم حذف السؤال');
+    }
+
+    function openRemediationModal(remediationId) {
+      const item = remediationId ? state.manageRemediations.find(r => r.id === remediationId) : null;
+      const gradeOptions = ['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'];
+      document.getElementById('modalHost').innerHTML = `<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-head"><h3>${item ? 'تعديل التدخل والشرح' : 'إضافة شرح وتدخل'}</h3><button class="close-modal" onclick="closeModal()" aria-label="إغلاق">×</button></div>
+        <form onsubmit="saveRemediation(event,${item ? item.id : 'null'})">
+          <div class="form-grid">
+            <div class="field"><label>المادة</label><select id="manageRemediationSubject" class="input"><option ${item?.subject === 'علوم' ? 'selected' : ''}>علوم</option><option ${item?.subject !== 'علوم' ? 'selected' : ''}>رياضيات</option></select></div>
+            <div class="field"><label>الصف</label><select id="manageRemediationGrade" class="input">${gradeOptions.map(g => `<option ${item?.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+          </div>
+          <div class="field"><label>المهارة</label><input id="manageRemediationSkill" class="input" required value="${item?.skill || ''}" placeholder="اكتب اسم المهارة"></div>
+          <div class="field"><label>الشرح المبسط</label><textarea id="manageRemediationExplanation" class="input" required>${item?.explanation || ''}</textarea></div>
+          <div class="field"><label>التدخل والعلاج المقترح</label><textarea id="manageRemediationIntervention" class="input" required>${item?.intervention || ''}</textarea></div>
+          <button class="primary-btn" type="submit">حفظ الشرح والتدخل</button>
+        </form>
+      </div></div>`;
+    }
+
+    async function saveRemediation(event, remediationId) {
+      event.preventDefault();
+      const data = {
+        id: remediationId || (Math.max(0, ...state.manageRemediations.map(r => r.id)) + 1),
+        subject: document.getElementById('manageRemediationSubject').value,
+        grade: document.getElementById('manageRemediationGrade').value,
+        skill: document.getElementById('manageRemediationSkill').value.trim(),
+        explanation: document.getElementById('manageRemediationExplanation').value.trim(),
+        intervention: document.getElementById('manageRemediationIntervention').value.trim()
+      };
+      const index = state.manageRemediations.findIndex(r => r.id === remediationId);
+      if (index >= 0) state.manageRemediations[index] = data; else state.manageRemediations.unshift(data);
+      if (supabaseClient) {
+        const row = { subject: data.subject, grade: data.grade, skill: data.skill, explanation: data.explanation, intervention: data.intervention };
+        const result = remediationId
+          ? await supabaseClient.from('remediations').update(row).eq('id', remediationId)
+          : await supabaseClient.from('remediations').insert(row);
+        if (result.error) toast(result.error.message);
+      }
+      closeModal(); renderDashboard();
+      setTimeout(() => openPanel('remediation', document.querySelector('[data-panel="remediation"]')), 0);
+      toast(remediationId ? 'تم تعديل التدخل والشرح' : 'تمت إضافة التدخل والشرح');
+    }
+
+    function deleteRemediation(remediationId) {
+      if (!confirm('هل تريد حذف هذا الشرح والتدخل؟')) return;
+      if (supabaseClient) supabaseClient.from('remediations').delete().eq('id', remediationId);
+      state.manageRemediations = state.manageRemediations.filter(r => r.id !== remediationId);
+      renderDashboard();
+      setTimeout(() => openPanel('remediation', document.querySelector('[data-panel="remediation"]')), 0);
+      toast('تم حذف التدخل والشرح');
+    }
+
+    function filterQuestionRows() {
+      const search = (document.getElementById('questionSearch')?.value || '').trim().toLowerCase();
+      const subject = document.getElementById('questionSubjectFilter')?.value || '';
+      const skill = document.getElementById('questionSkillFilter')?.value || '';
+      const stage = document.getElementById('questionStageFilter')?.value || '';
+      document.querySelectorAll('[data-question-row]').forEach(row => {
+        const text = row.textContent.toLowerCase();
+        const visible = (!search || text.includes(search)) && (!subject || row.dataset.subject === subject) && (!skill || row.dataset.skill === skill) && (!stage || row.dataset.stage === stage);
+        row.style.display = visible ? 'grid' : 'none';
+      });
+    }
+
+    function openSupportModal(requestId) {
+      const request = state.supportRequests.find(r => r.id === requestId);
+      if (!request) return;
+      document.getElementById('modalHost').innerHTML = `<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-head"><h3>تفاصيل الطلب ${request.id}</h3><button class="close-modal" onclick="closeModal()" aria-label="إغلاق">×</button></div>
+        <div class="form-grid"><div><strong>الاسم:</strong> ${request.name}</div><div><strong>النوع:</strong> ${request.type}</div><div><strong>المادة:</strong> ${request.subject}</div><div><strong>الصف:</strong> ${request.grade}</div></div>
+        <p><strong>الموضوع:</strong> ${request.topic}</p><p><strong>التفاصيل:</strong> ${request.details}</p>
+        <div class="field"><label>حالة الطلب</label><select id="supportStatus" class="input"><option ${request.status === 'في انتظار الرد' ? 'selected' : ''}>في انتظار الرد</option><option ${request.status === 'قيد المعالجة' ? 'selected' : ''}>قيد المعالجة</option><option ${request.status === 'تم الرد' ? 'selected' : ''}>تم الرد</option></select></div>
+        <div class="field"><label>الرد والحل</label><textarea id="supportSolution" class="input" placeholder="اكتب الحل الذي ستراه المعلمة والطالب">${request.solution}</textarea></div>
+        <button class="primary-btn" onclick="saveSupportSolution(${request.id})">حفظ الرد والمتابعة</button>
+      </div></div>`;
+    }
+
+    function saveSupportSolution(requestId) {
+      const request = state.supportRequests.find(r => r.id === requestId);
+      if (!request) return;
+      request.status = document.getElementById('supportStatus').value;
+      request.solution = document.getElementById('supportSolution').value.trim();
+      if (supabaseClient) {
+        supabaseClient.from('support_requests').update({ status: request.status, solution: request.solution }).eq('id', request.id).then(({ error }) => {
+          if (error) toast(error.message);
+        });
+      }
+      closeModal(); renderDashboard();
+      setTimeout(() => openPanel('support', document.querySelector('[data-panel="support"]')), 0);
+      toast('تم حفظ رد الطلب وحالته');
+    }
+
+    function supportAdminPanel() { return `<section id="supportPanel" class="panel"><h2>الدعم والمساندة</h2><div class="card" style="overflow:auto"><table><thead><tr><th>رقم الطلب</th><th>الاسم</th><th>النوع</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${state.supportRequests.map(r => `<tr><td>${r.id}</td><td>${r.name}</td><td>${r.type}</td><td>${r.status}</td><td><button class="action" onclick="openSupportModal(${r.id})">فتح</button> <button class="action" onclick="deleteSupportRequest(${r.id})">حذف</button></td></tr>`).join('')}</tbody></table></div></section>`; }
+
+    function deleteSupportRequest(requestId) {
+      if (!confirm('هل تريد حذف هذا الطلب؟')) return;
+      state.supportRequests = state.supportRequests.filter(r => r.id !== requestId);
+      renderDashboard();
+      setTimeout(() => openPanel('support', document.querySelector('[data-panel="support"]')), 0);
+      toast('تم حذف الطلب');
+    }
 
     function permissionsPanel() {
-      return `<section id="permissionsPanel" class="panel"><h2>صلاحيات المعلمات</h2><div class="card" style="padding:16px;max-width:760px"><div class="form-grid"><div class="field"><label>اسم المعلمة <span class="required">*</span></label><input class="input" required></div><div class="field"><label>البريد الإلكتروني <span class="required">*</span></label><input class="input" type="email" required></div></div><div class="field"><label>الدور</label><div class="choices"><button class="choice" onclick="toggleChoice(this)">معلمة</button><button class="choice" onclick="toggleChoice(this)">مديرة</button></div></div><div class="field"><label>الصفوف المسندة</label><div class="grade-grid">${['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'].map(g=>`<button class="choice" onclick="toggleChoice(this)">${g}</button>`).join('')}</div></div><div class="field"><label>الصلاحيات</label><div class="permission-grid">${['عرض التقارير','تحليلات المدرسة','إدارة الأسئلة وتعديلها','تعديل التدخل والشرح','إدارة الدعم والمساندة'].map(x=>`<label class="check-item"><input type="checkbox"> ${x}</label>`).join('')}</div></div><button class="primary-btn" onclick="toast('تمت إضافة المعلمة وصلاحياتها')">إضافة معلمة</button></div></section>`;
+      return `<section id="permissionsPanel" class="panel"><h2>صلاحيات المعلمات</h2><div class="card" style="padding:16px;max-width:760px"><div class="form-grid"><div class="field"><label>اسم المعلمة <span class="required">*</span></label><input class="input" required></div><div class="field"><label>البريد الإلكتروني <span class="required">*</span></label><input class="input" type="email" required></div></div><div class="field"><label>الدور</label><div class="choices"><button class="choice" onclick="toggleChoice(this)">معلمة</button><button class="choice" onclick="toggleChoice(this)">مديرة</button></div></div><div class="field"><label>الصفوف المسندة</label><div class="grade-grid">${['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'].map(g=>`<button class="choice" onclick="toggleChoice(this)">${g}</button>`).join('')}</div></div><div class="field"><label>الصلاحيات</label><div class="permission-grid">${['عرض التقارير','تحليلات المدرسة','إدارة الأسئلة وتعديلها','تعديل التدخل والشرح','إدارة الدعم والمساندة'].map(x=>`<label class="check-item"><input type="checkbox"> ${x}</label>`).join('')}</div></div><button class="primary-btn" onclick="toast('تمت إضافة المعلمة وصلاحياتها')">إضافة خانة صلاحية المعلمات</button></div></section>`;
     }
 
     function toggleChoice(button) { button.classList.toggle('selected'); }
@@ -553,7 +1072,7 @@
     function accountPanel() { return `<section id="accountPanel" class="panel"><h2>الحساب</h2><div class="card" style="padding:16px;max-width:650px"><div class="field"><label>اسم مالك المنصة</label><input class="input" value="حساب المدير الرئيسي"></div><div class="field"><label>البريد الإلكتروني</label><input class="input" type="email" value="admin@tbayon.sa"></div><button class="primary-btn" onclick="toast('تم حفظ بيانات الحساب')">حفظ الحساب</button></div></section>`; }
 
     function goSupport() {
-      app.innerHTML = header(false, true) + `
+      app.innerHTML = header(true, false) + `
         <main class="shell support-layout"><section class="card support-card">
           <h2 class="card-title">التواصل والدعم</h2>
           <form onsubmit="submitSupport(event)">
@@ -575,10 +1094,24 @@
       event.preventDefault();
       lastRequestCode = lastRequestCode >= 9999 ? 1000 : lastRequestCode + 1;
       const code = String(lastRequestCode);
+      const requesterName = document.getElementById('supportName').value.trim();
+      const requestType = document.getElementById('requestType').value;
+      const topic = document.getElementById('supportTopic').value.trim();
+      const details = document.getElementById('supportDetails').value.trim();
       const box = document.getElementById('requestStatus');
       box.style.display = 'block';
       box.innerHTML = `<strong>تم إرسال الطلب بنجاح</strong><br>رقم المتابعة: <b>${code}</b><br>الحالة الحالية: في انتظار الرد`;
       event.target.reset();
+      if (supabaseClient) {
+        supabaseClient.from('support_requests').insert({
+          tracking_code: code,
+          requester_name: requesterName || 'طالب',
+          request_type: requestType || 'استفسار',
+          topic,
+          details,
+          status: 'في انتظار الرد'
+        }).then(({ error }) => { if (error) toast(error.message); });
+      }
     }
 
     function trackRequest() {
