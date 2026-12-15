@@ -209,12 +209,20 @@
       .grade-grid { grid-template-columns: repeat(2,1fr); }
     }
     @media print {
+      @page { size: A4; margin: 14mm; }
       .topbar, .report-actions, .sidebar, .dash-sidebar { display: none !important; }
       .app, .dashboard, .dash-main { display: block; min-height: 0; }
       .panel { display: none !important; }
       #reportPanel { display: block !important; }
-      .shell { padding: 10px; }
-      body { background: white; }
+      .shell.report-shell { max-width: none; padding: 0 !important; }
+      .report-card { padding: 0 !important; border: 0; box-shadow: none; }
+      .chart-card { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px; break-inside: avoid; page-break-inside: avoid; }
+      .chart { height: 245px; overflow: visible; break-inside: avoid; page-break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .bars { height: 175px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .bar.before { background-color: #e3a84b !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .bar.after { background-color: #138c84 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .stat { background-color: #fff !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      body { background: white; color: #1d2b3a; }
     }
   </style>
 </head>
@@ -235,25 +243,9 @@
 
     const state = {
       view: 'home', subject: '', grade: '', name: '', stage: 'تشخيص', index: 0,
-      answers: [], remediationIndex: 0, teacher: 'أ. نورة السعيد', bankGenerated: false,
-      manageQuestions: [
-        { id: 1, subject: 'رياضيات', grade: 'الثالث الابتدائي', stage: 'التشخيص', question: 'ما قيمة الرقم 4 في العدد 4725؟', options: ['آلاف', 'مئات', 'عشرات', 'آحاد'], correct: 0, explanation: 'الرقم 4 يقع في منزلة الآلاف.' },
-        { id: 2, subject: 'رياضيات', grade: 'السادس الابتدائي', stage: 'التشخيص', question: 'ما ناتج جمع الكسرين 2/5 و1/5؟', options: ['3/5', '3/10', '2/10', '1/5'], correct: 0, explanation: 'نجمع البسطين عند تشابه المقامات ونثبت المقام.' },
-        { id: 3, subject: 'رياضيات', grade: 'الثالث المتوسط', stage: 'الاختبار الشامل', question: 'ما ميل المستقيم ص = 3س + 2؟', options: ['3', '-2', '2', '-3'], correct: 0, explanation: 'ميل المستقيم هو معامل المتغير س.' },
-        { id: 4, subject: 'علوم', grade: 'السادس الابتدائي', stage: 'التشخيص', question: 'ما الوظيفة الأساسية للبلاستيدات الخضراء؟', options: ['البناء الضوئي', 'الهضم', 'النقل', 'التنفس الخارجي'], correct: 0, explanation: 'تحتوي البلاستيدات الخضراء على الكلوروفيل وتصنع الغذاء ضوئيًا.' },
-        { id: 5, subject: 'علوم', grade: 'الثالث المتوسط', stage: 'التدخل والعلاج', question: 'كيف نحسب الزخم؟', options: ['الكتلة × السرعة', 'الكتلة ÷ السرعة', 'الكتلة + السرعة', 'الكتلة − الزمن'], correct: 0, explanation: 'الزخم يساوي كتلة الجسم مضروبة في سرعته.' }
-      ],
-      supportRequests: [
-        { id: 4821, name: 'نورة علي', type: 'مشكلة', subject: 'الرياضيات', grade: 'الخامس الابتدائي', topic: 'تعطل زر بدء الاختبار', details: 'لا يمكنني بدء اختبار مادة الرياضيات بعد اختيار الصف الخامس الابتدائي.', status: 'قيد المعالجة', solution: '' },
-        { id: 4820, name: 'فهد حسن', type: 'استفسار', subject: 'العلوم', grade: 'السادس الابتدائي', topic: 'إعادة مرحلة التدخل', details: 'أرغب بمعرفة إمكانية إعادة التدخل للمهارة التي لم يتقنها الطالب.', status: 'تم الرد', solution: 'يمكن إعادة التدخل من التقرير بالضغط على مهارة تحتاج تقوية وبدء نشاطها.' }
-      ],
-      manageRemediations: [
-        { id: 1, subject: 'رياضيات', grade: 'الثالث الابتدائي', skill: 'القيمة المنزلية', explanation: 'قسّم العدد إلى منزلة الآحاد والعشرات والمئات والآلاف، وحدد مكان كل رقم.', intervention: 'قدّم للطالب جداول المنازل وأسئلة عكسية على قراءة العدد وكتابته.' },
-        { id: 2, subject: 'رياضيات', grade: 'السادس الابتدائي', skill: 'العمليات على الكسور', explanation: 'وحّد المقامات عند الجمع والطرح، وبسّط الناتج إلى أبسط صورة.', intervention: 'ابدأ بأمثلة تشابه المقامات، ثم انتقل إلى المقامات المختلفة والنماذج البصرية.' },
-        { id: 3, subject: 'رياضيات', grade: 'الثالث المتوسط', skill: 'المعادلات الخطية', explanation: 'نفّذ العمليات المتناظرة على طرفي المعادلة للوصول إلى قيمة المتغير.', intervention: 'حلل الخطوات على ميزان الكتل، ثم انتقل إلى المعادلات ذات المتغيرين.' },
-        { id: 4, subject: 'علوم', grade: 'السادس الابتدائي', skill: 'تركيب الخلية ووظائفها', explanation: 'اربط كل تركيب خلوي بوظيفته الحيوية داخل الخلية.', intervention: 'استخدم مخططًا مؤونًا للخلية واطلب تسمية التراكيب وربطها بوظائفها.' },
-        { id: 5, subject: 'علوم', grade: 'الثالث المتوسط', skill: 'قوانين نيوتن والحركة', explanation: 'حدّد القوة المحصلة، ثم اربطها بالكتلة والتسارع حسب القانون المناسب.', intervention: 'اعرض أمثلة حركية بسيطة ثم قارن القانون الأول والثاني والثالث.' }
-      ]
+      answers: [], remediationIndex: 0, teacher: '', bankGenerated: true,
+      currentUser: null, currentProfile: null, attemptKey: null, stageBanks: {},
+      manageQuestions: [], manageRemediations: [], supportRequests: [], studentAttempts: [], staffProfiles: []
     };
 
     function logo() {
@@ -275,6 +267,12 @@
       toastEl.textContent = message;
       toastEl.classList.add('show');
       setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
     }
 
     function renderHome() {
@@ -568,7 +566,20 @@
         return [base[0], options[0].text, options[1].text, options[2].text, options[3].text, base[5], correctIndex];
       }
 
-      for (let index = 0; index < 25; index++) {
+      const matchingManaged = (state.manageQuestions || []).filter(q =>
+        q.stage === stageName && q.subject === state.subject && (!q.grade || q.grade === state.grade)
+      );
+      matchingManaged.slice(0, 25).forEach(q => {
+        const options = q.options.map((text, originalIndex) => ({ text, originalIndex }));
+        for (let i = options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [options[i], options[j]] = [options[j], options[i]];
+        }
+        const correctIndex = options.findIndex(option => option.originalIndex === q.correct);
+        stageBank.push([`${stageName} - سؤال المعلمة: ${q.question}`, options[0].text, options[1].text, options[2].text, options[3].text, q.explanation, correctIndex, q.skill]);
+      });
+
+      for (let index = stageBank.length; index < 25; index++) {
         const stageOffset = stageName === 'التدخل والعلاج' ? 8 : stageName === 'الاختبار الشامل' ? 16 : 0;
         const baseIndex = (index + stageOffset) % baseBank.length;
         const base = baseBank[baseIndex];
@@ -580,23 +591,12 @@
         stageBank.push(randomized);
       }
 
-      const matchingManaged = (state.manageQuestions || []).filter(q =>
-        q.stage === stageName && q.subject === state.subject && (!q.grade || q.grade === state.grade)
-      );
-      matchingManaged.slice(0, 25).forEach(q => {
-        const options = q.options.map((text, originalIndex) => ({ text, originalIndex }));
-        for (let i = options.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [options[i], options[j]] = [options[j], options[i]];
-        }
-        const correctIndex = options.findIndex(option => option.originalIndex === q.correct);
-        stageBank.push([`${stageName} - سؤال المعلمة: ${q.question}`, options[0].text, options[1].text, options[2].text, options[3].text, q.explanation, correctIndex]);
-      });
-
       return stageBank.slice(0, 25);
     }
 
     function getBank() {
+      const cacheKey = `${state.subject}:${state.grade}:${state.stage}`;
+      if (state.stageBanks[cacheKey]) return state.stageBanks[cacheKey];
       const grade = getGradeNumber();
       let baseBank;
       if (state.subject === 'رياضيات') {
@@ -608,7 +608,8 @@
         else if (grade === 6) baseBank = science6Bank;
         else baseBank = scienceBank;
       }
-      return buildStageBank(baseBank);
+      state.stageBanks[cacheKey] = buildStageBank(baseBank);
+      return state.stageBanks[cacheKey];
     }
 
     function startQuiz(event) {
@@ -622,6 +623,7 @@
       }
       state.name = document.getElementById('studentName').value.trim();
       state.stage = 'تشخيص'; state.index = 0; state.answers = [];
+      state.finalCorrect = 0; state.stageBanks = {}; state.attemptKey = crypto.randomUUID();
       renderQuiz();
     }
 
@@ -634,10 +636,10 @@
           <div class="quiz-top"><strong>مرحلة التشخيص</strong><span>${state.index + 1} من 25</span></div>
           <div class="progress-track"><div class="progress-bar" style="width:${(state.index / 25) * 100}%"></div></div>
           <section class="card quiz-card">
-            <div class="quiz-meta">${state.subject} | ${state.grade}</div>
-            <h2>${item[0]}</h2>
+            <div class="quiz-meta">${escapeHtml(state.subject)} | ${escapeHtml(state.grade)}</div>
+            <h2>${escapeHtml(item[0])}</h2>
             <div class="answers">
-              ${[item[1],item[2],item[3],item[4]].map((answer, i) => `<button class="answer" onclick="answerQuestion(${i})">${['أ','ب','ج','د'][i]}. ${answer}</button>`).join('')}
+              ${[item[1],item[2],item[3],item[4]].map((answer, i) => `<button class="answer" onclick="answerQuestion(${i})">${['أ','ب','ج','د'][i]}. ${escapeHtml(answer)}</button>`).join('')}
             </div>
             <div id="feedback"></div>
           </section>
@@ -653,7 +655,7 @@
       if (correct) buttons[index].classList.add('correct');
       else { buttons[index].classList.add('wrong'); buttons[correctIndex].classList.add('correct'); }
       state.answers.push(correct);
-      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}.</strong><br>${item[5]}</div>
+      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}.</strong><br>${escapeHtml(item[5])}</div>
         <button class="primary-btn" style="margin-top:14px" onclick="nextQuestion()">${state.index === 24 ? 'عرض التدخل والعلاج' : 'السؤال التالي'}</button>`;
     }
 
@@ -678,14 +680,19 @@
       const bank = getBank();
       const item = bank[state.remediationIndex];
       if (!item) { renderFinalQuiz(); return; }
+      const remediation = item[7] && state.manageRemediations.find(entry =>
+        entry.subject === state.subject && entry.grade === state.grade && entry.skill === item[7]
+      );
+      const explanation = remediation?.explanation || item[5];
       app.innerHTML = header(false, false) + `
         <main class="shell quiz-layout">
           <div class="quiz-top"><strong>التدخل والعلاج</strong><span>${state.remediationIndex + 1} من 25</span></div>
           <div class="progress-track"><div class="progress-bar" style="width:${(state.remediationIndex / 25) * 100}%"></div></div>
           <section class="card quiz-card">
-            <h2>${item[0]}</h2>
-            <div class="feedback"><strong>الشرح المبسط:</strong><br>${item[5]}</div>
-            <p><strong>مثال تطبيقي:</strong> الإجابة الصحيحة هي “${item[1]}”. راجع خطوات الحل ونفذ مثالًا مشابهًا قبل الانتقال.</p>
+            <h2>${escapeHtml(item[0])}</h2>
+            <div class="feedback"><strong>الشرح المبسط:</strong><br>${escapeHtml(explanation)}</div>
+            ${remediation ? `<div class="feedback"><strong>التدخل المقترح:</strong><br>${escapeHtml(remediation.intervention)}</div>` : ''}
+            <p><strong>مثال تطبيقي:</strong> الإجابة الصحيحة هي “${escapeHtml(item[1])}”. راجع خطوات الحل ونفذ مثالًا مشابهًا قبل الانتقال.</p>
             <button class="primary-btn" onclick="remediateNext()">${state.remediationIndex === 24 ? 'انتقل للاختبار الشامل' : 'إعادة سؤال المهارة'}</button>
           </section>
         </main>`;
@@ -709,8 +716,8 @@
           <div class="quiz-top"><strong>الاختبار الشامل</strong><span>${state.index + 1} من 25</span></div>
           <div class="progress-track"><div class="progress-bar" style="width:${state.index * 4}%"></div></div>
           <section class="card quiz-card">
-            <h2>${item[0]}</h2>
-            <div class="answers">${[item[1],item[2],item[3],item[4]].map((a,i) => `<button class="answer" onclick="answerFinal(${i})">${['أ','ب','ج','د'][i]}. ${a}</button>`).join('')}</div>
+            <h2>${escapeHtml(item[0])}</h2>
+            <div class="answers">${[item[1],item[2],item[3],item[4]].map((answer,i) => `<button class="answer" onclick="answerFinal(${i})">${['أ','ب','ج','د'][i]}. ${escapeHtml(answer)}</button>`).join('')}</div>
             <div id="feedback"></div>
           </section>
         </main>`;
@@ -725,18 +732,21 @@
       if (correct) buttons[index].classList.add('correct'); else { buttons[index].classList.add('wrong'); buttons[correctIndex].classList.add('correct'); }
       state.finalCorrect = (state.finalCorrect || 0) + (correct ? 1 : 0);
       const correctAnswer = item[1 + correctIndex];
-      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + correctAnswer}</strong><br>${item[5]}</div>
+      document.getElementById('feedback').innerHTML = `<div class="feedback"><strong>${correct ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + escapeHtml(correctAnswer)}</strong><br>${escapeHtml(item[5])}</div>
         <button class="primary-btn" style="margin-top:14px" onclick="nextFinal()">${state.index === 24 ? 'عرض تقرير الأثر' : 'السؤال التالي'}</button>`;
     }
 
     function nextFinal() { state.index++; if (state.index >= 25) renderReport(); else renderFinalQuestion(); }
 
-    function renderReport() {
+    async function renderReport() {
+      if (state.reportSaving) return;
+      state.reportSaving = true;
       const before = state.answers.filter(Boolean).length * 4;
       const after = ((state.finalCorrect || 0) / 25 * 100);
       const improvement = Math.max(0, Math.round(after - before));
       if (supabaseClient) {
-        supabaseClient.from('student_attempts').insert({
+        const { error } = await supabaseClient.from('student_attempts').upsert({
+          attempt_key: state.attemptKey,
           student_name: state.name,
           subject: state.subject,
           grade: state.grade,
@@ -746,14 +756,17 @@
           stage: 'مكتمل',
           answers: state.answers,
           report: { diagnosisScore: before, finalScore: after, improvement }
-        }).then(({ error }) => { if (error) toast(error.message); });
+        }, { onConflict: 'attempt_key', ignoreDuplicates: true });
+        if (error) toast(`تعذر حفظ النتيجة: ${error.message}`);
+      } else {
+        toast('لم تُحفظ النتيجة لأن إعداد Supabase غير مكتمل');
       }
       app.innerHTML = header(false, false) + `
-        <main class="shell">
-          <div class="card" style="padding:24px">
+        <main class="shell report-shell">
+          <div class="card report-card" style="padding:24px">
             <div class="report-head">
-              <div><div class="quiz-meta">تقرير الأثر</div><h2 style="margin:4px 0">${state.name}</h2><p>${state.grade} | ${state.subject}</p></div>
-              <div class="report-actions"><button class="action" onclick="window.print()">طباعة</button><button class="action" onclick="downloadPDF()">تحميل PDF</button></div>
+              <div><div class="quiz-meta">تقرير الأثر</div><h2 style="margin:4px 0">${escapeHtml(state.name)}</h2><p>${escapeHtml(state.grade)} | ${escapeHtml(state.subject)}</p></div>
+              <div class="report-actions"><button class="action" onclick="window.print()">طباعة</button><button class="action" onclick="downloadPDF()">تحميل PDF</button><button class="action" onclick="goHome()">الصفحة الرئيسية</button></div>
             </div>
             <div class="stats">
               <div class="stat"><span>نتيجة التشخيص</span><strong>${before}%</strong></div>
@@ -788,10 +801,56 @@
             <h2 class="card-title">دخول المعلمات</h2>
             <div class="field"><label>البريد الإلكتروني <span class="required">*</span></label><input id="email" class="input" type="email" required placeholder="name@school.edu.sa"></div>
             <div class="field"><label>كلمة المرور <span class="required">*</span></label><input id="password" class="input" type="password" required minlength="6" placeholder="••••••••"></div>
-            <button type="button" class="forgot" onclick="toast('تم إرسال تعليمات الاستعادة إلى بريدك الإلكتروني')">نسيت كلمة المرور؟</button>
+            <button type="button" class="forgot" onclick="resetTeacherPassword()">نسيت كلمة المرور؟</button>
             <button class="primary-btn" type="submit">دخول</button>
           </form></div>
         </main>`;
+    }
+
+    async function resetTeacherPassword() {
+      const email = document.getElementById('email')?.value.trim();
+      if (!supabaseClient) { toast('إعداد Supabase غير مكتمل'); return; }
+      if (!email) { toast('أدخلي البريد الإلكتروني أولًا'); return; }
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}${window.location.pathname}`
+      });
+      toast(error ? error.message : 'أُرسلت رسالة استعادة كلمة المرور إن كان البريد مسجلًا');
+    }
+
+    function renderSetPassword() {
+      app.innerHTML = header(false, false) + `
+        <main class="shell" style="max-width:560px"><form class="card auth-card" onsubmit="saveInvitedPassword(event)">
+          <h2 class="card-title">إنشاء كلمة المرور</h2>
+          <div class="field"><label>كلمة المرور الجديدة</label><input id="newPassword" class="input" type="password" minlength="8" autocomplete="new-password" required></div>
+          <div class="field"><label>تأكيد كلمة المرور</label><input id="confirmPassword" class="input" type="password" minlength="8" autocomplete="new-password" required></div>
+          <button class="primary-btn" type="submit">حفظ وتفعيل الحساب</button>
+        </form></main>`;
+    }
+
+    async function saveInvitedPassword(event) {
+      event.preventDefault();
+      const password = document.getElementById('newPassword').value;
+      if (password !== document.getElementById('confirmPassword').value) { toast('كلمتا المرور غير متطابقتين'); return; }
+      const { error } = await supabaseClient.auth.updateUser({ password });
+      if (error) { toast(error.message); return; }
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      const { data: { user } } = await supabaseClient.auth.getUser();
+      state.currentUser = user;
+      await loadCurrentProfile();
+      await renderDashboard();
+      toast('تم تفعيل الحساب بنجاح');
+    }
+
+    async function loadCurrentProfile() {
+      const { data, error } = await supabaseClient.from('profiles')
+        .select('id,email,full_name,role,assigned_grades,permissions')
+        .eq('id', state.currentUser.id).single();
+      if (error) throw error;
+      state.currentProfile = data;
+    }
+
+    function hasPermission(permission) {
+      return state.currentProfile?.role === 'owner' || state.currentProfile?.permissions?.includes(permission);
     }
 
     async function teacherLogin(event) {
@@ -799,45 +858,142 @@
       const emailInput = document.getElementById('email');
       const passwordInput = document.getElementById('password');
       if (!emailInput.checkValidity() || !passwordInput.checkValidity()) return;
-      if (supabaseClient) {
-        const { error } = await supabaseClient.auth.signInWithPassword({ email: emailInput.value.trim(), password: passwordInput.value });
-        if (error) { toast(error.message || 'فشل تسجيل الدخول'); return; }
-        toast('تم تسجيل الدخول بنجاح');
+      if (!supabaseClient) { toast('إعداد Supabase غير مكتمل؛ تعذر تسجيل الدخول'); return; }
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email: emailInput.value.trim(), password: passwordInput.value });
+      if (error) { toast(error.message || 'فشل تسجيل الدخول'); return; }
+      state.currentUser = data.user;
+      try {
+        await loadCurrentProfile();
+      } catch (profileError) {
+        await supabaseClient.auth.signOut();
+        state.currentUser = null; state.currentProfile = null;
+        toast(`الحساب غير مفعّل كعضو في المنصة: ${profileError.message}`);
+        return;
       }
-      renderDashboard();
+      toast('تم تسجيل الدخول بنجاح');
+      await renderDashboard();
     }
 
-    function renderDashboard() {
+    async function loadDashboardData() {
+      const queries = [
+        supabaseClient.from('questions').select('*').order('id', { ascending: false }),
+        supabaseClient.from('remediations').select('*').order('id', { ascending: false })
+      ];
+      if (hasPermission('manage_support')) queries.push(supabaseClient.from('support_requests').select('*').order('created_at', { ascending: false }));
+      if (hasPermission('view_reports')) queries.push(supabaseClient.from('student_attempts').select('*').order('created_at', { ascending: false }).limit(500));
+      if (hasPermission('manage_staff')) queries.push(supabaseClient.from('profiles').select('id,email,full_name,role,assigned_grades,permissions').order('created_at'));
+      const results = await Promise.all(queries);
+      let resultIndex = 0;
+      const questionsResult = results[resultIndex++];
+      const remediationsResult = results[resultIndex++];
+      if (questionsResult.error) toast(`تعذر تحميل بنك الأسئلة: ${questionsResult.error.message}`);
+      if (remediationsResult.error) toast(`تعذر تحميل التدخلات: ${remediationsResult.error.message}`);
+      state.manageQuestions = (questionsResult.data || []).map(row => ({ ...row, correct: row.correct_option }));
+      state.manageRemediations = remediationsResult.data || [];
+      state.bankGenerated = true;
+      state.supportRequests = [];
+      state.studentAttempts = [];
+      state.staffProfiles = [];
+      if (hasPermission('manage_support')) {
+        const result = results[resultIndex++];
+        if (result.error) toast(`تعذر تحميل طلبات الدعم: ${result.error.message}`);
+        state.supportRequests = (result.data || []).map(row => ({ ...row, name: row.requester_name, type: row.request_type }));
+      }
+      if (hasPermission('view_reports')) {
+        const result = results[resultIndex++];
+        if (result.error) toast(`تعذر تحميل التقارير: ${result.error.message}`);
+        state.studentAttempts = result.data || [];
+      }
+      if (hasPermission('manage_staff')) {
+        const result = results[resultIndex++];
+        if (result.error) toast(`تعذر تحميل حسابات الموظفات: ${result.error.message}`);
+        state.staffProfiles = result.data || [];
+      }
+    }
+
+    async function renderDashboard() {
+      if (!supabaseClient || !state.currentUser || !state.currentProfile) { goTeacherLogin(); return; }
+      await loadDashboardData();
+      const panels = [];
+      if (hasPermission('view_reports')) panels.push(['reports', 'تقارير الطلاب والطالبات', reportsPanel()]);
+      if (hasPermission('view_reports')) panels.push(['analytics', 'تحليلات المدرسة', analyticsPanel()]);
+      if (hasPermission('manage_questions')) panels.push(['bank', 'بنك الأسئلة', bankPanel()]);
+      if (hasPermission('manage_remediations')) panels.push(['remediation', 'التدخل والشرح', remediationPanel()]);
+      if (hasPermission('manage_support')) panels.push(['support', 'الدعم والمساندة', supportAdminPanel()]);
+      if (hasPermission('manage_staff')) panels.push(['permissions', 'صلاحيات المعلمات', permissionsPanel()]);
+      panels.push(['account', 'الحساب', accountPanel()]);
+      const initialPanel = panels[0][0];
       app.innerHTML = header(false, false) + `
         <main class="dashboard">
           <aside class="dash-sidebar">
-            <div class="dash-header"><h2>لوحة المعلمات</h2></div>
+            <div class="dash-header"><h2>${escapeHtml(state.currentProfile.full_name || 'لوحة المعلمات')}</h2></div>
             <div class="dash-grid">
-              ${[['reports','تقارير الطلاب والطالبات'],['analytics','تحليلات المدرسة'],['bank','بنك الأسئلة'],['remediation','التدخل والشرح'],['support','الدعم والمساندة'],['permissions','صلاحيات المعلمات'],['settings','الإعدادات'],['account','الحساب']].map((x,i)=>`<button class="${i===0?'active':''}" data-panel="${x[0]}" onclick="openPanel('${x[0]}',this)">${x[1]}</button>`).join('')}
+              ${panels.map(([id, title], index) => `<button class="${index === 0 ? 'active' : ''}" data-panel="${id}" onclick="openPanel('${id}',this)">${title}</button>`).join('')}
             </div>
-            <button class="logout" style="width:100%;margin-top:16px" onclick="goTeacherLogin()">تسجيل الخروج</button>
+            <button class="logout" style="width:100%;margin-top:16px" onclick="teacherLogout()">تسجيل الخروج</button>
           </aside>
           <section class="dash-main">
-            ${reportsPanel()}${analyticsPanel()}${bankPanel()}${remediationPanel()}${supportAdminPanel()}${permissionsPanel()}${settingsPanel()}${accountPanel()}
+            ${panels.map(([id, , content]) => content.replace(/class="panel(?: active)?"/, id === initialPanel ? 'class="panel active"' : 'class="panel"')).join('')}
           </section>
         </main>`;
+    }
+
+    async function teacherLogout() {
+      await supabaseClient.auth.signOut();
+      state.currentUser = null; state.currentProfile = null;
+      goTeacherLogin();
     }
 
     function openPanel(id, button) {
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.dash-grid button').forEach(b => b.classList.remove('active'));
-      document.getElementById(id+'Panel').classList.add('active'); button.classList.add('active');
+      const panel = document.getElementById(id+'Panel');
+      if (!panel || !button) return;
+      panel.classList.add('active'); button.classList.add('active');
     }
 
     function reportsPanel() {
+      const attempts = state.studentAttempts;
+      const averageImprovement = attempts.length
+        ? Math.round(attempts.reduce((sum, attempt) => sum + Number(attempt.improvement || 0), 0) / attempts.length)
+        : 0;
+      const averageFinal = attempts.length
+        ? Math.round(attempts.reduce((sum, attempt) => sum + Number(attempt.final_score || 0), 0) / attempts.length)
+        : 0;
+      const mastered = attempts.filter(attempt => Number(attempt.final_score || 0) >= 80).length;
+      const rows = attempts.map(attempt => `<tr>
+        <td>${escapeHtml(attempt.student_name)}</td><td>${escapeHtml(attempt.grade)}</td><td>${escapeHtml(attempt.subject)}</td>
+        <td>${Math.round(Number(attempt.diagnosis_score || 0))}%</td><td>${Math.round(Number(attempt.final_score || 0))}%</td>
+        <td>${Math.round(Number(attempt.improvement || 0))}%</td><td><button class="action" onclick="openStudentReport('${attempt.id}')">عرض التقرير</button></td>
+      </tr>`).join('');
       return `<section id="reportsPanel" class="panel active"><h2>تقارير الطلاب والطالبات</h2>
-        <div class="stats"><div class="stat"><span>إجمالي الاختبارات</span><strong>128</strong></div><div class="stat"><span>متوسط التحسن</span><strong>31%</strong></div><div class="stat"><span>المهارات المتقنة</span><strong>76%</strong></div><div class="stat"><span>قيد المتابعة</span><strong>18</strong></div></div>
-        <div class="card" style="overflow:auto"><table><thead><tr><th>الطالب/ة</th><th>الصف</th><th>المحاولات</th><th>آخر نتيجة</th><th>التقدم</th><th>مدة التدريب</th><th>الإجراء</th></tr></thead><tbody>
-        ${[['سارة أحمد','الخامس الابتدائي','3','86%','متقدم','42 دقيقة'],['محمد خالد','الثالث المتوسط','2','64%','قيد النمو','31 دقيقة'],['لمى ناصر','الثاني الابتدائي','4','91%','متقن','55 دقيقة']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><button class="action" onclick="toast('تم فتح تقرير الطالب')">التقرير</button> <button class="action" onclick="toast('تم تجهيز نسخة PDF')">PDF</button> <button class="action" onclick="this.closest('tr').remove()">حذف</button></td></tr>`).join('')}
+        <div class="stats"><div class="stat"><span>إجمالي الاختبارات</span><strong>${attempts.length}</strong></div><div class="stat"><span>متوسط التحسن</span><strong>${averageImprovement}%</strong></div><div class="stat"><span>متوسط النتيجة النهائية</span><strong>${averageFinal}%</strong></div><div class="stat"><span>نسبة الإتقان</span><strong>${attempts.length ? Math.round(mastered / attempts.length * 100) : 0}%</strong></div></div>
+        <div class="card" style="overflow:auto"><table><thead><tr><th>الطالب/ة</th><th>الصف</th><th>المادة</th><th>التشخيص</th><th>النهائي</th><th>التحسن</th><th>التقرير</th></tr></thead><tbody>
+        ${rows || '<tr><td colspan="7">لا توجد نتائج محفوظة حتى الآن.</td></tr>'}
         </tbody></table></div></section>`;
     }
 
-    function analyticsPanel() { return `<section id="analyticsPanel" class="panel"><h2>تحليلات المدرسة</h2><div class="stats"><div class="stat"><span>التحسن العام</span><strong>31%</strong></div><div class="stat"><span>المهارة الأعلى خطأ</span><strong>الكسور</strong></div><div class="stat"><span>المهارة الأقوى</span><strong>الجمع والطرح</strong></div><div class="stat"><span>نسبة الإتقان</span><strong>76%</strong></div></div><div class="chart card" style="height:300px"><strong>التقدم حسب الصف</strong><div class="bars">${[68,74,82,79,84,77,71,69,73].map(v=>`<div class="bar-group"><div class="bar after" style="height:${v}%"></div></div>`).join('')}</div><div class="grade-axis">${['الأول ابتدائي','الثاني ابتدائي','الثالث ابتدائي','الرابع ابتدائي','الخامس ابتدائي','السادس ابتدائي','الأول متوسط','الثاني متوسط','الثالث متوسط'].map(g=>`<span title="${g}">${g}</span>`).join('')}</div></div></section>`; }
+    function analyticsPanel() {
+      const grades = [...new Set(state.studentAttempts.map(attempt => attempt.grade))];
+      const gradeAverages = grades.map(grade => {
+        const group = state.studentAttempts.filter(attempt => attempt.grade === grade);
+        return { grade, average: Math.round(group.reduce((sum, attempt) => sum + Number(attempt.final_score || 0), 0) / group.length) };
+      });
+      const chartBars = gradeAverages.map(item => `<div class="bar-group"><div class="bar after" title="${escapeHtml(item.grade)}: ${item.average}%" style="height:${item.average}%"></div></div>`).join('');
+      const gradeLabels = gradeAverages.map(item => `<span title="${escapeHtml(item.grade)}">${escapeHtml(item.grade)}</span>`).join('');
+      return `<section id="analyticsPanel" class="panel"><h2>تحليلات المدرسة</h2><div class="stats"><div class="stat"><span>عدد النتائج</span><strong>${state.studentAttempts.length}</strong></div><div class="stat"><span>الصفوف المسجلة</span><strong>${grades.length}</strong></div><div class="stat"><span>أعلى متوسط نهائي</span><strong>${gradeAverages.length ? Math.max(...gradeAverages.map(item => item.average)) : 0}%</strong></div><div class="stat"><span>النتائج المتقنة</span><strong>${state.studentAttempts.filter(attempt => Number(attempt.final_score || 0) >= 80).length}</strong></div></div><div class="chart card" style="height:300px"><strong>متوسط النتيجة النهائية حسب الصف</strong><div class="bars">${chartBars || '<p>لا توجد نتائج كافية للتحليل.</p>'}</div><div class="grade-axis">${gradeLabels}</div></div></section>`;
+    }
+
+    function openStudentReport(attemptId) {
+      const attempt = state.studentAttempts.find(item => item.id === attemptId);
+      if (!attempt) return;
+      document.getElementById('modalHost').innerHTML = `<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-head"><h3>تقرير ${escapeHtml(attempt.student_name)}</h3><button class="close-modal" onclick="closeModal()" aria-label="إغلاق">×</button></div>
+        <p>${escapeHtml(attempt.grade)} | ${escapeHtml(attempt.subject)} | ${new Date(attempt.created_at).toLocaleString('ar')}</p>
+        <div class="stats"><div class="stat"><span>التشخيص</span><strong>${Math.round(Number(attempt.diagnosis_score || 0))}%</strong></div><div class="stat"><span>الاختبار الشامل</span><strong>${Math.round(Number(attempt.final_score || 0))}%</strong></div><div class="stat"><span>التحسن</span><strong>${Math.round(Number(attempt.improvement || 0))}%</strong></div><div class="stat"><span>الحالة</span><strong>${Number(attempt.final_score || 0) >= 80 ? 'متقن' : 'قيد النمو'}</strong></div></div>
+        <button class="action" onclick="window.print()">طباعة التقرير</button>
+      </div></div>`;
+    }
 
     function ensureManagedQuestionBank() {
       if (state.bankGenerated) return;
@@ -876,8 +1032,8 @@
 
     function bankPanel() {
       ensureManagedQuestionBank();
-      const rows = state.manageQuestions.map(q => `<article class="manage-row" data-question-row data-subject="${q.subject}" data-skill="${q.skill}" data-stage="${q.stage}">
-        <div><strong>${q.question}</strong><div class="manage-meta">${q.subject} | ${q.grade} | ${q.stage} | الإجابة الصحيحة: ${q.options[q.correct]}</div></div>
+      const rows = state.manageQuestions.map(q => `<article class="manage-row" data-question-row data-subject="${escapeHtml(q.subject)}" data-skill="${escapeHtml(q.skill)}" data-stage="${escapeHtml(q.stage)}">
+        <div><strong>${escapeHtml(q.question)}</strong><div class="manage-meta">${escapeHtml(q.subject)} | ${escapeHtml(q.grade)} | ${escapeHtml(q.stage)} | الإجابة الصحيحة: ${escapeHtml(q.options[q.correct])}</div></div>
         <div class="manage-actions"><button class="action" onclick="openQuestionModal(${q.id})">تعديل</button><button class="action" onclick="deleteQuestion(${q.id})">حذف</button></div>
       </article>`).join('');
       return `<section id="bankPanel" class="panel"><h2>بنك الأسئلة</h2>
@@ -894,7 +1050,7 @@
 
     function remediationPanel() {
       const rows = state.manageRemediations.map(r => `<article class="manage-row">
-        <div><strong>${r.skill}</strong><div class="manage-meta">${r.subject} | ${r.grade}</div><p style="margin:8px 0 0">${r.explanation}</p></div>
+        <div><strong>${escapeHtml(r.skill)}</strong><div class="manage-meta">${escapeHtml(r.subject)} | ${escapeHtml(r.grade)}</div><p style="margin:8px 0 0">${escapeHtml(r.explanation)}</p></div>
         <div class="manage-actions"><button class="action" onclick="openRemediationModal(${r.id})">تعديل</button><button class="action" onclick="deleteRemediation(${r.id})">حذف</button></div>
       </article>`).join('');
       return `<section id="remediationPanel" class="panel"><h2>التدخل والشرح</h2>
@@ -916,10 +1072,11 @@
             <div class="field"><label>الصف</label><select id="manageQuestionGrade" class="input">${gradeOptions.map(g => `<option ${question?.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
           </div>
           <div class="field"><label>المرحلة</label><select id="manageQuestionStage" class="input"><option ${question?.stage === 'التشخيص' ? 'selected' : ''}>التشخيص</option><option ${question?.stage === 'التدخل والعلاج' ? 'selected' : ''}>التدخل والعلاج</option><option ${question?.stage === 'الاختبار الشامل' ? 'selected' : ''}>الاختبار الشامل</option></select></div>
-          <div class="field"><label>نص السؤال</label><textarea id="manageQuestionText" class="input" required>${question?.question || ''}</textarea></div>
-          <div class="option-grid">${[0,1,2,3].map(i => `<div class="field"><label>الاختيار ${['الأول','الثاني','الثالث','الرابع'][i]}</label><input id="manageOption${i}" class="input" required value="${question?.options[i] || ''}"></div>`).join('')}</div>
+          <div class="field"><label>المهارة</label><input id="manageQuestionSkill" class="input" value="${escapeHtml(question?.skill || '')}" placeholder="مثال: العمليات على الكسور"></div>
+          <div class="field"><label>نص السؤال</label><textarea id="manageQuestionText" class="input" required>${escapeHtml(question?.question || '')}</textarea></div>
+          <div class="option-grid">${[0,1,2,3].map(i => `<div class="field"><label>الاختيار ${['الأول','الثاني','الثالث','الرابع'][i]}</label><input id="manageOption${i}" class="input" required value="${escapeHtml(question?.options[i] || '')}"></div>`).join('')}</div>
           <div class="field"><label>الإجابة الصحيحة</label><div class="correct-picker">${[0,1,2,3].map(i => `<label><input type="radio" name="correctOption" value="${i}" ${question ? (question.correct === i ? 'checked' : '') : (i === 0 ? 'checked' : '')}> ${['أ','ب','ج','د'][i]}</label>`).join('')}</div></div>
-          <div class="field"><label>شرح الإجابة</label><textarea id="manageQuestionExplanation" class="input" required>${question?.explanation || ''}</textarea></div>
+          <div class="field"><label>شرح الإجابة</label><textarea id="manageQuestionExplanation" class="input" required>${escapeHtml(question?.explanation || '')}</textarea></div>
           <button class="primary-btn" type="submit">حفظ السؤال</button>
         </form>
       </div></div>`;
@@ -927,35 +1084,37 @@
 
     async function saveQuestion(event, questionId) {
       event.preventDefault();
+      const form = event.currentTarget;
+      if (form.dataset.saving === 'true') return;
+      form.dataset.saving = 'true';
+      const saveButton = form.querySelector('button[type="submit"]');
+      saveButton.disabled = true;
       const data = {
-        id: questionId || (Math.max(0, ...state.manageQuestions.map(q => q.id)) + 1),
         subject: document.getElementById('manageQuestionSubject').value,
         grade: document.getElementById('manageQuestionGrade').value,
         stage: document.getElementById('manageQuestionStage').value,
+        skill: document.getElementById('manageQuestionSkill').value.trim(),
         question: document.getElementById('manageQuestionText').value.trim(),
         options: [0,1,2,3].map(i => document.getElementById(`manageOption${i}`).value.trim()),
         correct: Number(document.querySelector('input[name="correctOption"]:checked').value),
         explanation: document.getElementById('manageQuestionExplanation').value.trim()
       };
-      const index = state.manageQuestions.findIndex(q => q.id === questionId);
-      if (index >= 0) state.manageQuestions[index] = data; else state.manageQuestions.unshift(data);
-      if (supabaseClient) {
-        const row = { subject: data.subject, grade: data.grade, stage: data.stage, skill: data.skill || null, question: data.question, options: data.options, correct_option: data.correct, explanation: data.explanation };
-        const result = questionId
-          ? await supabaseClient.from('questions').update(row).eq('id', questionId)
-          : await supabaseClient.from('questions').insert(row);
-        if (result.error) toast(result.error.message);
-      }
-      closeModal(); renderDashboard();
+      const row = { subject: data.subject, grade: data.grade, stage: data.stage, skill: data.skill || null, question: data.question, options: data.options, correct_option: data.correct, explanation: data.explanation };
+      const query = questionId
+        ? supabaseClient.from('questions').update(row).eq('id', questionId).select().single()
+        : supabaseClient.from('questions').insert(row).select().single();
+      const { error } = await query;
+      if (error) { form.dataset.saving = 'false'; saveButton.disabled = false; toast(`تعذر حفظ السؤال: ${error.message}`); return; }
+      closeModal(); await renderDashboard();
       setTimeout(() => openPanel('bank', document.querySelector('[data-panel="bank"]')), 0);
       toast(questionId ? 'تم تعديل السؤال' : 'تمت إضافة السؤال إلى البنك');
     }
 
-    function deleteQuestion(questionId) {
+    async function deleteQuestion(questionId) {
       if (!confirm('هل تريد حذف هذا السؤال؟')) return;
-      if (supabaseClient) supabaseClient.from('questions').delete().eq('id', questionId);
-      state.manageQuestions = state.manageQuestions.filter(q => q.id !== questionId);
-      renderDashboard();
+      const { error } = await supabaseClient.from('questions').delete().eq('id', questionId);
+      if (error) { toast(error.message); return; }
+      await renderDashboard();
       setTimeout(() => openPanel('bank', document.querySelector('[data-panel="bank"]')), 0);
       toast('تم حذف السؤال');
     }
@@ -970,9 +1129,9 @@
             <div class="field"><label>المادة</label><select id="manageRemediationSubject" class="input"><option ${item?.subject === 'علوم' ? 'selected' : ''}>علوم</option><option ${item?.subject !== 'علوم' ? 'selected' : ''}>رياضيات</option></select></div>
             <div class="field"><label>الصف</label><select id="manageRemediationGrade" class="input">${gradeOptions.map(g => `<option ${item?.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
           </div>
-          <div class="field"><label>المهارة</label><input id="manageRemediationSkill" class="input" required value="${item?.skill || ''}" placeholder="اكتب اسم المهارة"></div>
-          <div class="field"><label>الشرح المبسط</label><textarea id="manageRemediationExplanation" class="input" required>${item?.explanation || ''}</textarea></div>
-          <div class="field"><label>التدخل والعلاج المقترح</label><textarea id="manageRemediationIntervention" class="input" required>${item?.intervention || ''}</textarea></div>
+          <div class="field"><label>المهارة</label><input id="manageRemediationSkill" class="input" required value="${escapeHtml(item?.skill || '')}" placeholder="اكتب اسم المهارة"></div>
+          <div class="field"><label>الشرح المبسط</label><textarea id="manageRemediationExplanation" class="input" required>${escapeHtml(item?.explanation || '')}</textarea></div>
+          <div class="field"><label>التدخل والعلاج المقترح</label><textarea id="manageRemediationIntervention" class="input" required>${escapeHtml(item?.intervention || '')}</textarea></div>
           <button class="primary-btn" type="submit">حفظ الشرح والتدخل</button>
         </form>
       </div></div>`;
@@ -980,33 +1139,34 @@
 
     async function saveRemediation(event, remediationId) {
       event.preventDefault();
+      const form = event.currentTarget;
+      if (form.dataset.saving === 'true') return;
+      form.dataset.saving = 'true';
+      const saveButton = form.querySelector('button[type="submit"]');
+      saveButton.disabled = true;
       const data = {
-        id: remediationId || (Math.max(0, ...state.manageRemediations.map(r => r.id)) + 1),
         subject: document.getElementById('manageRemediationSubject').value,
         grade: document.getElementById('manageRemediationGrade').value,
         skill: document.getElementById('manageRemediationSkill').value.trim(),
         explanation: document.getElementById('manageRemediationExplanation').value.trim(),
         intervention: document.getElementById('manageRemediationIntervention').value.trim()
       };
-      const index = state.manageRemediations.findIndex(r => r.id === remediationId);
-      if (index >= 0) state.manageRemediations[index] = data; else state.manageRemediations.unshift(data);
-      if (supabaseClient) {
-        const row = { subject: data.subject, grade: data.grade, skill: data.skill, explanation: data.explanation, intervention: data.intervention };
-        const result = remediationId
-          ? await supabaseClient.from('remediations').update(row).eq('id', remediationId)
-          : await supabaseClient.from('remediations').insert(row);
-        if (result.error) toast(result.error.message);
-      }
-      closeModal(); renderDashboard();
+      const row = { subject: data.subject, grade: data.grade, skill: data.skill, explanation: data.explanation, intervention: data.intervention };
+      const query = remediationId
+        ? supabaseClient.from('remediations').update(row).eq('id', remediationId).select().single()
+        : supabaseClient.from('remediations').insert(row).select().single();
+      const { error } = await query;
+      if (error) { form.dataset.saving = 'false'; saveButton.disabled = false; toast(`تعذر حفظ التدخل: ${error.message}`); return; }
+      closeModal(); await renderDashboard();
       setTimeout(() => openPanel('remediation', document.querySelector('[data-panel="remediation"]')), 0);
       toast(remediationId ? 'تم تعديل التدخل والشرح' : 'تمت إضافة التدخل والشرح');
     }
 
-    function deleteRemediation(remediationId) {
+    async function deleteRemediation(remediationId) {
       if (!confirm('هل تريد حذف هذا الشرح والتدخل؟')) return;
-      if (supabaseClient) supabaseClient.from('remediations').delete().eq('id', remediationId);
-      state.manageRemediations = state.manageRemediations.filter(r => r.id !== remediationId);
-      renderDashboard();
+      const { error } = await supabaseClient.from('remediations').delete().eq('id', remediationId);
+      if (error) { toast(error.message); return; }
+      await renderDashboard();
       setTimeout(() => openPanel('remediation', document.querySelector('[data-panel="remediation"]')), 0);
       toast('تم حذف التدخل والشرح');
     }
@@ -1028,48 +1188,134 @@
       if (!request) return;
       document.getElementById('modalHost').innerHTML = `<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true">
         <div class="modal-head"><h3>تفاصيل الطلب ${request.id}</h3><button class="close-modal" onclick="closeModal()" aria-label="إغلاق">×</button></div>
-        <div class="form-grid"><div><strong>الاسم:</strong> ${request.name}</div><div><strong>النوع:</strong> ${request.type}</div><div><strong>المادة:</strong> ${request.subject}</div><div><strong>الصف:</strong> ${request.grade}</div></div>
-        <p><strong>الموضوع:</strong> ${request.topic}</p><p><strong>التفاصيل:</strong> ${request.details}</p>
+        <div class="form-grid"><div><strong>الاسم:</strong> ${escapeHtml(request.name)}</div><div><strong>النوع:</strong> ${escapeHtml(request.type)}</div><div><strong>المادة:</strong> ${escapeHtml(request.subject)}</div><div><strong>الصف:</strong> ${escapeHtml(request.grade)}</div></div>
+        <p><strong>الموضوع:</strong> ${escapeHtml(request.topic)}</p><p><strong>التفاصيل:</strong> ${escapeHtml(request.details)}</p>
         <div class="field"><label>حالة الطلب</label><select id="supportStatus" class="input"><option ${request.status === 'في انتظار الرد' ? 'selected' : ''}>في انتظار الرد</option><option ${request.status === 'قيد المعالجة' ? 'selected' : ''}>قيد المعالجة</option><option ${request.status === 'تم الرد' ? 'selected' : ''}>تم الرد</option></select></div>
-        <div class="field"><label>الرد والحل</label><textarea id="supportSolution" class="input" placeholder="اكتب الحل الذي ستراه المعلمة والطالب">${request.solution}</textarea></div>
+        <div class="field"><label>الرد والحل</label><textarea id="supportSolution" class="input" placeholder="اكتب الحل الذي ستراه المعلمة والطالب">${escapeHtml(request.solution)}</textarea></div>
         <button class="primary-btn" onclick="saveSupportSolution(${request.id})">حفظ الرد والمتابعة</button>
       </div></div>`;
     }
 
-    function saveSupportSolution(requestId) {
+    async function saveSupportSolution(requestId) {
       const request = state.supportRequests.find(r => r.id === requestId);
       if (!request) return;
-      request.status = document.getElementById('supportStatus').value;
-      request.solution = document.getElementById('supportSolution').value.trim();
-      if (supabaseClient) {
-        supabaseClient.from('support_requests').update({ status: request.status, solution: request.solution }).eq('id', request.id).then(({ error }) => {
-          if (error) toast(error.message);
-        });
-      }
-      closeModal(); renderDashboard();
+      const status = document.getElementById('supportStatus').value;
+      const solution = document.getElementById('supportSolution').value.trim();
+      const { error } = await supabaseClient.from('support_requests').update({ status, solution }).eq('id', request.id);
+      if (error) { toast(error.message); return; }
+      closeModal(); await renderDashboard();
       setTimeout(() => openPanel('support', document.querySelector('[data-panel="support"]')), 0);
       toast('تم حفظ رد الطلب وحالته');
     }
 
-    function supportAdminPanel() { return `<section id="supportPanel" class="panel"><h2>الدعم والمساندة</h2><div class="card" style="overflow:auto"><table><thead><tr><th>رقم الطلب</th><th>الاسم</th><th>النوع</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${state.supportRequests.map(r => `<tr><td>${r.id}</td><td>${r.name}</td><td>${r.type}</td><td>${r.status}</td><td><button class="action" onclick="openSupportModal(${r.id})">فتح</button> <button class="action" onclick="deleteSupportRequest(${r.id})">حذف</button></td></tr>`).join('')}</tbody></table></div></section>`; }
+    function supportAdminPanel() {
+      const rows = state.supportRequests.map(request => `<tr><td>${escapeHtml(request.tracking_code)}</td><td>${escapeHtml(request.requester_name)}</td><td>${escapeHtml(request.request_type)}</td><td>${escapeHtml(request.status)}</td><td><button class="action" onclick="openSupportModal(${request.id})">فتح</button><button class="action" onclick="deleteSupportRequest(${request.id})">حذف</button></td></tr>`).join('');
+      return `<section id="supportPanel" class="panel"><h2>الدعم والمساندة</h2><div class="card" style="overflow:auto"><table><thead><tr><th>رقم المتابعة</th><th>الاسم</th><th>النوع</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${rows || '<tr><td colspan="5">لا توجد طلبات دعم.</td></tr>'}</tbody></table></div></section>`;
+    }
 
-    function deleteSupportRequest(requestId) {
+    async function deleteSupportRequest(requestId) {
       if (!confirm('هل تريد حذف هذا الطلب؟')) return;
-      state.supportRequests = state.supportRequests.filter(r => r.id !== requestId);
-      renderDashboard();
+      const { error } = await supabaseClient.from('support_requests').delete().eq('id', requestId);
+      if (error) { toast(error.message); return; }
+      await renderDashboard();
       setTimeout(() => openPanel('support', document.querySelector('[data-panel="support"]')), 0);
       toast('تم حذف الطلب');
     }
 
+    const gradeOptions = ['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'];
+    const permissionOptions = [
+      { key: 'view_reports', label: 'عرض النتائج والتحليلات' },
+      { key: 'manage_questions', label: 'إدارة بنك الأسئلة' },
+      { key: 'manage_remediations', label: 'إدارة التدخل والشرح' },
+      { key: 'manage_support', label: 'إدارة الدعم والمساندة' },
+      { key: 'manage_staff', label: 'دعوة الموظفات وإدارة الصلاحيات' }
+    ];
+
+    function permissionCheckboxes(prefix, selected = []) {
+      return permissionOptions
+        .filter(permission => permission.key !== 'manage_staff' || state.currentProfile?.role === 'owner')
+        .map(permission => `<label class="check-item"><input type="checkbox" data-${prefix}-permission="${permission.key}" ${selected.includes(permission.key) ? 'checked' : ''}> ${permission.label}</label>`)
+        .join('');
+    }
+
+    function gradeCheckboxes(prefix, selected = []) {
+      return gradeOptions.map(grade => `<label class="check-item"><input type="checkbox" data-${prefix}-grade="${escapeHtml(grade)}" ${selected.includes(grade) ? 'checked' : ''}> ${escapeHtml(grade)}</label>`).join('');
+    }
+
     function permissionsPanel() {
-      return `<section id="permissionsPanel" class="panel"><h2>صلاحيات المعلمات</h2><div class="card" style="padding:16px;max-width:760px"><div class="form-grid"><div class="field"><label>اسم المعلمة <span class="required">*</span></label><input class="input" required></div><div class="field"><label>البريد الإلكتروني <span class="required">*</span></label><input class="input" type="email" required></div></div><div class="field"><label>الدور</label><div class="choices"><button class="choice" onclick="toggleChoice(this)">معلمة</button><button class="choice" onclick="toggleChoice(this)">مديرة</button></div></div><div class="field"><label>الصفوف المسندة</label><div class="grade-grid">${['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط'].map(g=>`<button class="choice" onclick="toggleChoice(this)">${g}</button>`).join('')}</div></div><div class="field"><label>الصلاحيات</label><div class="permission-grid">${['عرض التقارير','تحليلات المدرسة','إدارة الأسئلة وتعديلها','تعديل التدخل والشرح','إدارة الدعم والمساندة'].map(x=>`<label class="check-item"><input type="checkbox"> ${x}</label>`).join('')}</div></div><button class="primary-btn" onclick="toast('تمت إضافة المعلمة وصلاحياتها')">إضافة خانة صلاحية المعلمات</button></div></section>`;
+      const staffRows = state.staffProfiles.map(profile => {
+        const label = `${escapeHtml(profile.full_name || 'بدون اسم')} · ${escapeHtml(profile.email)}`;
+        if (profile.role === 'owner' || profile.id === state.currentUser.id || (state.currentProfile.role !== 'owner' && profile.role === 'director')) return `<tr><td>${label}</td><td>${profile.role === 'owner' ? 'مالك' : profile.role === 'director' ? 'مديرة' : 'حسابي'}</td><td>${profile.role === 'owner' ? 'كامل الصلاحيات' : 'إدارة الحساب من المالك'}</td><td>محمي</td></tr>`;
+        const roleOptions = `<option value="teacher" ${profile.role === 'teacher' ? 'selected' : ''}>معلمة</option>${state.currentProfile.role === 'owner' ? `<option value="director" ${profile.role === 'director' ? 'selected' : ''}>مديرة</option>` : ''}`;
+        return `<tr><td>${label}</td><td><select class="input" data-staff-role="${profile.id}">${roleOptions}</select></td><td><details><summary>الصفوف والصلاحيات</summary><div class="grade-grid">${gradeCheckboxes(`staff-${profile.id}`, profile.assigned_grades || [])}</div><div class="permission-grid">${permissionCheckboxes(`staff-${profile.id}`, profile.permissions || [])}</div></details></td><td><button class="action" onclick="updateStaff(event,'${profile.id}')">حفظ</button></td></tr>`;
+      }).join('');
+      const inviteRoles = state.currentProfile.role === 'owner'
+        ? '<option value="teacher">معلمة</option><option value="director">مديرة</option>'
+        : '<option value="teacher">معلمة</option>';
+      return `<section id="permissionsPanel" class="panel"><h2>صلاحيات المعلمات</h2>
+        <form class="card" style="padding:16px;margin-bottom:20px" onsubmit="inviteStaff(event)">
+          <h3>دعوة موظفة</h3><div class="form-grid"><div class="field"><label>الاسم الكامل</label><input class="input" name="fullName" required maxlength="120"></div><div class="field"><label>البريد الإلكتروني</label><input class="input" name="email" type="email" required></div></div>
+          <div class="field"><label>الدور</label><select class="input" name="role">${inviteRoles}</select></div>
+          <div class="field"><label>الصفوف المسندة</label><div class="grade-grid">${gradeCheckboxes('invite')}</div></div>
+          <div class="field"><label>الصلاحيات</label><div class="permission-grid">${permissionCheckboxes('invite')}</div></div>
+          <button class="primary-btn" type="submit">إرسال دعوة بالبريد</button>
+        </form>
+        <h3>الحسابات الحالية</h3><div class="card" style="overflow:auto"><table><thead><tr><th>الحساب</th><th>الدور</th><th>الإعدادات</th><th>الإجراء</th></tr></thead><tbody>${staffRows || '<tr><td colspan="4">لا توجد حسابات أخرى.</td></tr>'}</tbody></table></div>
+      </section>`;
+    }
+
+    function selectedValues(container, attribute) {
+      return [...container.querySelectorAll(`input[type="checkbox"][${attribute}]:checked`)].map(input => input.getAttribute(attribute));
+    }
+
+    async function manageStaffRequest(body) {
+      const { data, error } = await supabaseClient.functions.invoke('manage-staff', { body });
+      if (!error) return data;
+      let details;
+      try { details = await error.context.json(); } catch {}
+      throw new Error(details?.error || error.message);
+    }
+
+    async function inviteStaff(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('button[type="submit"]');
+      if (submitButton.disabled) return;
+      submitButton.disabled = true;
+      const payload = {
+        action: 'invite',
+        fullName: form.elements.fullName.value.trim(),
+        email: form.elements.email.value.trim(),
+        role: form.elements.role.value,
+        assignedGrades: selectedValues(form, 'data-invite-grade'),
+        permissions: selectedValues(form, 'data-invite-permission')
+      };
+      try { await manageStaffRequest(payload); }
+      catch (error) { submitButton.disabled = false; toast(`تعذر إرسال الدعوة: ${error.message}`); return; }
+      toast('أُرسلت الدعوة إلى البريد المحدد');
+      await renderDashboard();
+      setTimeout(() => openPanel('permissions', document.querySelector('[data-panel="permissions"]')), 0);
+    }
+
+    async function updateStaff(event, profileId) {
+      const button = event.currentTarget;
+      const row = button.closest('tr');
+      const permissions = selectedValues(row, `data-staff-${profileId}-permission`);
+      const assignedGrades = selectedValues(row, `data-staff-${profileId}-grade`);
+      const role = row.querySelector(`[data-staff-role="${profileId}"]`).value;
+      try {
+        await manageStaffRequest({ action: 'update', profileId, role, permissions, assignedGrades });
+      } catch (error) { toast(`تعذر حفظ الصلاحيات: ${error.message}`); return; }
+      toast('تم حفظ الدور والصفوف والصلاحيات');
+      await renderDashboard();
+      setTimeout(() => openPanel('permissions', document.querySelector('[data-panel="permissions"]')), 0);
     }
 
     function toggleChoice(button) { button.classList.toggle('selected'); }
 
     function settingsPanel() { return `<section id="settingsPanel" class="panel"><h2>إعدادات المنصة</h2><div class="card" style="padding:16px;max-width:650px"><div class="field"><label>اسم المنصة</label><input class="input" value="منصة تباين"></div><div class="form-grid"><div class="field"><label>نوع الخط</label><select class="input"><option>Segoe UI</option><option>Tahoma</option><option>Arial</option></select></div><div class="field"><label>اللون الأساسي</label><input class="input" type="color" value="#246bce"></div></div><button class="primary-btn" onclick="toast('تم حفظ إعدادات المنصة')">حفظ الإعدادات</button></div></section>`; }
 
-    function accountPanel() { return `<section id="accountPanel" class="panel"><h2>الحساب</h2><div class="card" style="padding:16px;max-width:650px"><div class="field"><label>اسم مالك المنصة</label><input class="input" value="حساب المدير الرئيسي"></div><div class="field"><label>البريد الإلكتروني</label><input class="input" type="email" value="admin@tbayon.sa"></div><button class="primary-btn" onclick="toast('تم حفظ بيانات الحساب')">حفظ الحساب</button></div></section>`; }
+    function accountPanel() { return `<section id="accountPanel" class="panel"><h2>الحساب</h2><div class="card" style="padding:16px;max-width:650px"><p><strong>الاسم:</strong> ${escapeHtml(state.currentProfile?.full_name || '')}</p><p><strong>البريد:</strong> ${escapeHtml(state.currentProfile?.email || state.currentUser?.email || '')}</p><p><strong>الدور:</strong> ${state.currentProfile?.role === 'owner' ? 'مالك' : state.currentProfile?.role === 'director' ? 'مديرة' : 'معلمة'}</p></div></section>`; }
 
     function goSupport() {
       app.innerHTML = header(true, false) + `
@@ -1085,44 +1331,80 @@
             <button class="primary-btn" type="submit">إرسال الطلب</button>
           </form>
           <div id="requestStatus" class="request-status"></div>
-          <div class="field" style="margin-top:18px"><label>متابعة حالة الطلب برقم الطلب</label><div class="support-grid"><input id="trackingCode" class="input" maxlength="4" placeholder="أربع خانات"><button class="primary-btn" type="button" onclick="trackRequest()" style="margin:0">بحث</button></div></div>
+            <div class="field" style="margin-top:18px"><label>متابعة حالة الطلب</label><div class="support-grid"><input id="trackingName" class="input" placeholder="اسم مقدم الطلب"><input id="trackingCode" class="input" maxlength="12" placeholder="رقم المتابعة"><button class="primary-btn" type="button" onclick="trackRequest()" style="margin:0">بحث</button></div></div>
         </section></main>`;
     }
 
-    let lastRequestCode = 4820;
-    function submitSupport(event) {
+    async function submitSupport(event) {
       event.preventDefault();
-      lastRequestCode = lastRequestCode >= 9999 ? 1000 : lastRequestCode + 1;
-      const code = String(lastRequestCode);
-      const requesterName = document.getElementById('supportName').value.trim();
-      const requestType = document.getElementById('requestType').value;
-      const topic = document.getElementById('supportTopic').value.trim();
-      const details = document.getElementById('supportDetails').value.trim();
+      if (!supabaseClient) { toast('إعداد Supabase غير مكتمل؛ تعذر إرسال الطلب'); return; }
       const box = document.getElementById('requestStatus');
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      const { data: code, error } = await supabaseClient.rpc('submit_support_request', {
+        p_requester_name: document.getElementById('supportName').value.trim(),
+        p_request_type: document.getElementById('requestType').value,
+        p_topic: document.getElementById('supportTopic').value.trim(),
+        p_details: document.getElementById('supportDetails').value.trim(),
+        p_subject: state.subject || null,
+        p_grade: state.grade || null
+      });
+      submitButton.disabled = false;
+      if (error) { toast(`تعذر إرسال الطلب: ${error.message}`); return; }
       box.style.display = 'block';
-      box.innerHTML = `<strong>تم إرسال الطلب بنجاح</strong><br>رقم المتابعة: <b>${code}</b><br>الحالة الحالية: في انتظار الرد`;
+      box.innerHTML = `<strong>تم إرسال الطلب بنجاح</strong><br>احفظ رقم المتابعة: <b>${escapeHtml(code)}</b><br>الحالة الحالية: في انتظار الرد`;
       event.target.reset();
-      if (supabaseClient) {
-        supabaseClient.from('support_requests').insert({
-          tracking_code: code,
-          requester_name: requesterName || 'طالب',
-          request_type: requestType || 'استفسار',
-          topic,
-          details,
-          status: 'في انتظار الرد'
-        }).then(({ error }) => { if (error) toast(error.message); });
-      }
     }
 
-    function trackRequest() {
+    async function trackRequest() {
       const code = document.getElementById('trackingCode').value.trim();
-      if (!/^\d{4}$/.test(code)) { toast('يرجى إدخال 4 أرقام'); return; }
+      const requesterName = document.getElementById('trackingName').value.trim();
+      if (!/^[a-f0-9]{12}$/i.test(code) || requesterName.length < 3) { toast('أدخلي الاسم ورقم المتابعة المكون من 12 خانة'); return; }
+      if (!supabaseClient) { toast('إعداد Supabase غير مكتمل'); return; }
+      const { data, error } = await supabaseClient.rpc('track_support_request', { p_code: code.toUpperCase(), p_requester_name: requesterName });
+      if (error) { toast(error.message); return; }
       const box = document.getElementById('requestStatus');
       box.style.display = 'block';
-      box.innerHTML = `<strong>نتيجة المتابعة</strong><br>رقم الطلب: ${code}<br>الحالة: ${code === String(lastRequestCode) ? 'في انتظار الرد' : 'تم الرد'}`;
+      const result = data?.[0];
+      box.innerHTML = result
+        ? `<strong>نتيجة المتابعة</strong><br>الحالة: ${escapeHtml(result.status)}<br>الرد: ${escapeHtml(result.solution || 'لم تتم إضافة رد بعد.')}`
+        : 'لم نعثر على طلب مطابق للاسم ورقم المتابعة.';
     }
 
-    renderHome();
+    async function loadPublicLearningContent() {
+      const [questions, remediations] = await Promise.all([
+        supabaseClient.from('questions').select('*').order('id', { ascending: false }),
+        supabaseClient.from('remediations').select('*').order('id', { ascending: false })
+      ]);
+      if (questions.error) toast(`تعذر تحميل أسئلة المعلمات: ${questions.error.message}`);
+      else state.manageQuestions = (questions.data || []).map(row => ({ ...row, correct: row.correct_option }));
+      if (remediations.error) toast(`تعذر تحميل شروحات المعلمات: ${remediations.error.message}`);
+      else state.manageRemediations = remediations.data || [];
+      state.bankGenerated = true;
+    }
+
+    async function initializePlatform() {
+      if (!supabaseClient) { renderHome(); return; }
+      await loadPublicLearningContent();
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const linkType = new URLSearchParams(window.location.hash.slice(1)).get('type');
+      if (session && ['invite', 'recovery'].includes(linkType)) { renderSetPassword(); return; }
+      if (session) {
+        state.currentUser = session.user;
+        try {
+          await loadCurrentProfile();
+          await renderDashboard();
+          return;
+        } catch {
+          await supabaseClient.auth.signOut();
+          state.currentUser = null; state.currentProfile = null;
+        }
+      }
+      renderHome();
+    }
+
+    initializePlatform();
   </script>
 </body>
 </html>

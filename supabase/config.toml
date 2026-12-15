@@ -16,3 +16,6 @@ major_version = 15
 enabled = true
 site_url = "http://localhost:5500"
 additional_redirect_urls = ["http://localhost:5500"]
+
+[functions.manage-staff]
+verify_jwt = true

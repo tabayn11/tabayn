@@ -77,17 +77,9 @@ create policy "Anyone can submit support requests"
 on public.support_requests for insert
 with check (true);
 
-create policy "Public can track support requests"
-on public.support_requests for select
-using (true);
-
 create policy "Anyone can insert student attempts"
 on public.student_attempts for insert
 with check (true);
-
-create policy "Anyone can read own named attempt"
-on public.student_attempts for select
-using (true);
 
 create policy "Questions are public to read"
 on public.questions for select
@@ -98,12 +90,15 @@ on public.remediations for select
 using (true);
 
 create or replace function public.is_staff()
-returns boolean language sql stable as $$
+returns boolean language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.profiles
     where id = auth.uid() and role in ('owner','director','teacher')
   );
 $$;
+
+revoke all on function public.is_staff() from public;
+grant execute on function public.is_staff() to authenticated;
 
 create policy "Staff manage questions" on public.questions
 for all to authenticated using (public.is_staff()) with check (public.is_staff());
@@ -120,5 +115,3 @@ for select to authenticated using (public.is_staff());
 create policy "Profiles are visible to staff" on public.profiles
 for select to authenticated using (public.is_staff() or id = auth.uid());
 
-create policy "Users update own profile" on public.profiles
-for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
