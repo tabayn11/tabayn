@@ -1,0 +1,1 @@
+grant select on table public.questions, public.remediations to anon, authenticated;

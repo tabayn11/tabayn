@@ -6,8 +6,9 @@
 
 1. `supabase/migrations/001_initial_schema.sql`
 2. `supabase/migrations/002_platform_access_and_results.sql`
+3. `supabase/migrations/20261216000000_public_learning_content_read.sql`
 
-إذا كان `001` و`002` قد طُبقا سابقًا، فلا تُعد تشغيلهما. يحتوي `supabase/verification/publishable_key_access.sql` على استعلامات تحقق فقط؛ لا تشغّله كـmigration. صُممت `002` لتكون قابلة لإعادة التشغيل بأمان، لكن لا تُعد تشغيل `001` على قاعدة سبق تهيئتها.
+إذا كان `001` و`002` قد طُبقا سابقًا، فلا تُعد تشغيلهما؛ طبّق migration `20261216000000` فقط لإتاحة قراءة الأسئلة والمعالجات للزوار. يحتوي `supabase/verification/publishable_key_access.sql` على استعلامات تحقق فقط؛ لا تشغّله كـmigration. صُممت `002` لتكون قابلة لإعادة التشغيل بأمان، لكن لا تُعد تشغيل `001` على قاعدة سبق تهيئتها.
 
 ## إعداد المالك الأول
 
