@@ -14,6 +14,8 @@
 
 قبل الدعوة، أضف رابط الموقع المنشور إلى Redirect URLs كما هو موضح أدناه. بعد تطبيق migrations، إذا لم يكن للمستخدم حساب مؤكد بالفعل، افتح **Authentication → Users → Invite user** وأرسل دعوة إلى `brraa.20@gmail.com`. بعد تأكيد البريد، تنشئ قاعدة البيانات ملف المالك تلقائيًا. إذا كان الحساب موجودًا ومؤكدًا، تنشئ migration `002` دوره. للتحقق:
 
+إضافة Redirect URL لا تصلح أخطاء تسليم البريد. إذا رفض SMTP بيانات الاعتماد، مثل خطأ Gmail `535 5.7.8`، فأصلح إعدادات SMTP أولًا ولا تكرر الدعوة مباشرةً. بعد فشل الإرسال، افحص **Authentication → Users** لاحتمال إنشاء مستخدم غير مؤكد، وعالج حالته قبل إعادة المحاولة. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في ملفات الموقع أو المستودع.
+
 ```sql
 select email, role from public.profiles where lower(email) = 'brraa.20@gmail.com';
 ```
