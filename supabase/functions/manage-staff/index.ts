@@ -3,7 +3,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const siteUrl = Deno.env.get("APP_SITE_URL")!;
+const siteUrl = Deno.env.get("APP_SITE_URL");
+if (!siteUrl) throw new Error("APP_SITE_URL is required");
+const allowedOrigin = new URL(siteUrl).origin;
 const ownerEmail = "brraa.20@gmail.com";
 const allowedPermissions = new Set([
   "view_reports",
@@ -31,19 +33,18 @@ function uniqueAllowed(values: unknown, allowlist: Set<string>): string[] | null
 
 Deno.serve(async (request) => {
   const origin = request.headers.get("origin");
-  const allowedOrigin = new URL(siteUrl).origin;
   const headers = {
-    "Access-Control-Allow-Origin": origin || allowedOrigin,
+    "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Content-Type": "application/json",
     "Vary": "Origin",
   };
 
-  if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (origin && origin !== allowedOrigin) {
     return new Response(JSON.stringify({ error: "Origin is not allowed" }), { status: 403, headers });
   }
+  if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (request.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers });
   }
